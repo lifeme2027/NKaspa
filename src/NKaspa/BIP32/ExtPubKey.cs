@@ -200,6 +200,7 @@ namespace NKaspa
                 default: return "0x" + version.ToString("x8", System.Globalization.CultureInfo.InvariantCulture);
             }
         }
+
         /// <summary>BIP-340 x-only key. Kaspa addresses use this key.</summary>
         /// <exception cref="System.ArgumentException">Schnorr x-only public key is not on the curve. Schnorr x-only public key must be 32 bytes.</exception>
         public PubKey PubKey
