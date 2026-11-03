@@ -73,7 +73,7 @@ Startup fails with a clear message when the key starts with `kpub` (mainnet), is
 
 1. `KaspaRpcClient.Create(...)` is a static factory returning `KaspaRpcConnection`; `Payments/ICheckoutRpc.cs` wraps it (`KaspaRpcFactory`, `KaspaCheckoutRpc`).
 2. Subscriptions are not restored after an automatic reconnect: `PaymentMonitor` resubscribes and polls on `Reconnected`.
-3. `ExtPubKey` does not expose its network: `KeyGuard` rejects by prefix (`kpub`, private `?prv`, word lists), and `AddressDeriver` re-encodes the parsed key with `Network.Testnet` and requires the same text.
+3. `ExtPubKey` did not expose its network in 0.1.11-alpha. Since 0.1.12 `AddressDeriver` uses `ExtPubKey.Parse(text, Network.Testnet)`, which throws `FormatException` for a `kpub` or any non-testnet version. `KeyGuard` still runs first so a private key (`?prv`/`?trv`) or a word list gets a clear message.
 4. `ConnectAsync`, `State`, `StateChanged`, `Reconnected` are not on `IKaspaRpcClient`: the sample's own `ICheckoutRpc` interface carries them, so tests use an offline fake.
 5. Notification callbacks are synchronous `Action<T>`: callbacks only write into a `Channel<object>`; one consumer loop does all async work.
 6. No "confirmations" API: `ConfirmationPolicy` computes `currentScore - UtxoEntry.BlockDaaScore` (virtual DAA score from notifications / `GetServerInfoAsync`, or `GetSinkBlueScoreAsync` when configured).

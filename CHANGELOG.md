@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased (0.1.12)
+
+- `ExtPubKey.Parse(string, Network)` requires the public version of that network (`kpub` on mainnet, `ktub` on testnet, simnet, and devnet). A mismatch throws `FormatException` whose message names the expected and the actual network, for example `expected testnet (ktub), actual mainnet (kpub)`. `ExtPubKey.TryParse(string, Network, out ExtPubKey)` returns false instead of throwing. `ExtPubKey.Network` is read-only and comes from the stored version: `kpub` is `Network.Mainnet`, `ktub` is `Network.Testnet` (simnet and devnet share that version), and Bitcoin versions such as `xpub` are null. `ExtPubKey.Parse(string)` is unchanged and still accepts every public version. `samples/AspNetCheckout` uses the new overload.
+
 ## 0.1.11-alpha
 
 Borsh wRPC client beside the existing JSON client.

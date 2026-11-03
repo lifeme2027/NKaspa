@@ -72,6 +72,8 @@ NBitcoin 目录 `Secp256k1/` 含 `ECPrivKey`、`ECPubKey`、`ECXOnlyPubKey`、`S
 
 `ExtKey`、`ExtPubKey`、`KeyPath`、`HDFingerprint`。没有单独的 `RootedKeyPath`、`IHDKey`、`BitcoinExtKey`。按网络输出扩展私钥用 `ExportXprv()`、`ExportXprv(Network)`、`GetWif(Network)`、`ToString(Network)` 或 `ToBase58`。无参 `ExtKey.ToString()` 只返回类型名 `NKaspa.ExtKey`，与 NBitcoin 一样不把 `kprv` 写进日志。`ExportXprv()` 与 `ToBase58()` 相同。`ExportXprv(Network)`、`GetWif` 与 `ToString(Network)` 是同一串文本。NBitcoin 的 `GetWif` 返回 `BitcoinExtKey`。
 
+`ExtPubKey.Parse(string, Network)` 对应 NBitcoin 的同名重载，要求该网络的公钥版本（主网 `kpub`，测试网、simnet、devnet `ktub`），不符时抛 `FormatException`，消息写明期望网络和实际网络。`ExtPubKey.TryParse(string, Network, out ExtPubKey)` 不抛异常，返回 false。只读属性 `ExtPubKey.Network` 由版本推导：`kpub` 为 `Network.Mainnet`，`ktub` 为 `Network.Testnet`（simnet、devnet 共用该版本，无法区分），`xpub` 等比特币版本为 null。原 `Parse(string)` 不变，仍接受所有公钥版本。（0.1.12 起）
+
 | 状态 | 原因 |
 | --- | --- |
 | 已实现 | 主密钥是 HMAC-SHA512，密钥字符串是 BIP32 的 `Bitcoin seed`。子密钥沿用硬化与非硬化派生。指纹是 HASH160 的前 4 字节。 |

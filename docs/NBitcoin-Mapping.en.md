@@ -72,6 +72,8 @@ NBitcoin's `Secp256k1/` directory contains `ECPrivKey`, `ECPubKey`, `ECXOnlyPubK
 
 `ExtKey`, `ExtPubKey`, `KeyPath`, `HDFingerprint`. There is no separate `RootedKeyPath`, `IHDKey`, or `BitcoinExtKey`. Export a private extended key with `ExportXprv()`, `ExportXprv(Network)`, `GetWif(Network)`, `ToString(Network)`, or `ToBase58`. Parameterless `ExtKey.ToString()` returns the type name `NKaspa.ExtKey` and does not write `kprv` into a log, matching NBitcoin. `ExportXprv()` and `ToBase58()` are the same text. `ExportXprv(Network)`, `GetWif`, and `ToString(Network)` are the same text. NBitcoin's `GetWif` returns a `BitcoinExtKey`.
 
+`ExtPubKey.Parse(string, Network)` matches the NBitcoin overload of the same name. It requires that network's public version (`kpub` on mainnet, `ktub` on testnet, simnet, and devnet) and throws `FormatException` on a mismatch, naming the expected and the actual network. `ExtPubKey.TryParse(string, Network, out ExtPubKey)` returns false instead of throwing. The read-only `ExtPubKey.Network` comes from the version: `kpub` is `Network.Mainnet`, `ktub` is `Network.Testnet` (simnet and devnet share that version and cannot be told apart), and Bitcoin versions such as `xpub` are null. `Parse(string)` is unchanged and accepts every public version. (Since 0.1.12.)
+
 | Status | Why |
 | --- | --- |
 | Implemented | The master key is HMAC-SHA512 with the BIP32 key string `Bitcoin seed`. Children use hardened and non-hardened derivation. The fingerprint is the first 4 bytes of HASH160. |

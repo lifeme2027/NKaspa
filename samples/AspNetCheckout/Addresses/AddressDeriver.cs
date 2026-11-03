@@ -16,18 +16,12 @@ public sealed class AddressDeriver
         ExtPubKey account;
         try
         {
-            account = ExtPubKey.Parse(text);
+            // Requires the testnet public version (ktub); a kpub or Bitcoin version throws FormatException.
+            account = ExtPubKey.Parse(text, Network.Testnet);
         }
         catch (Exception ex) when (ex is FormatException or ArgumentException)
         {
-            throw new InvalidOperationException("Checkout:Ktub is not a valid extended public key.", ex);
-        }
-
-        // Gap workaround: ExtPubKey has no Network property. Re-encode with the testnet version
-        // and require the same text, so a key with a non-testnet version cannot slip through.
-        if (!string.Equals(account.ToString(Network.Testnet), text, StringComparison.Ordinal))
-        {
-            throw new InvalidOperationException("Checkout:Ktub does not use the testnet public version (ktub).");
+            throw new InvalidOperationException("Checkout:Ktub is not a valid testnet extended public key (ktub). " + ex.Message, ex);
         }
 
         _receiveChain = account.Derive(0);

@@ -89,6 +89,117 @@ namespace NKaspa
             return new ExtPubKey(compressed, chain, depth, fingerprint, child, version);
         }
 
+        /// <summary>
+        /// Parses a Base58Check extended public key and requires the public version of <paramref name="network"/>.
+        /// Mainnet requires <c>kpub</c>. Testnet, simnet, and devnet require <c>ktub</c>.
+        /// </summary>
+        /// <exception cref="System.ArgumentNullException"><paramref name="text"/> or <paramref name="network"/> is null.</exception>
+        /// <exception cref="System.ArgumentException">Same cases as <see cref="Parse(string)"/>.</exception>
+        /// <exception cref="System.FormatException">
+        /// Same cases as <see cref="Parse(string)"/>, or the key version does not match <paramref name="network"/>.
+        /// The message names the expected and the actual network.
+        /// </exception>
+        public static ExtPubKey Parse(string text, Network network)
+        {
+            if (network == null)
+            {
+                throw new ArgumentNullException(nameof(network));
+            }
+
+            var key = Parse(text);
+            if (key._version != network.ExtPubKeyVersion)
+            {
+                throw new FormatException(
+                    "Extended public key network mismatch: expected " + network.Name + " (" + DescribeVersion(network.ExtPubKeyVersion)
+                    + "), actual " + DescribeNetwork(key._version) + " (" + DescribeVersion(key._version) + ").");
+            }
+
+            return key;
+        }
+
+        /// <summary>
+        /// Like <see cref="Parse(string, Network)"/>, but returns false instead of throwing for bad text or a network mismatch.
+        /// </summary>
+        /// <exception cref="System.ArgumentNullException"><paramref name="network"/> is null.</exception>
+        public static bool TryParse(string? text, Network network, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out ExtPubKey? result)
+        {
+            if (network == null)
+            {
+                throw new ArgumentNullException(nameof(network));
+            }
+
+            result = null;
+            if (text == null)
+            {
+                return false;
+            }
+
+            try
+            {
+                result = Parse(text, network);
+                return true;
+            }
+            catch (FormatException)
+            {
+                return false;
+            }
+            catch (ArgumentException)
+            {
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// Kaspa network implied by the stored version. <c>kpub</c> is <see cref="NKaspa.Network.Mainnet"/>.
+        /// <c>ktub</c> is <see cref="NKaspa.Network.Testnet"/>; simnet and devnet use the same version and cannot be told apart.
+        /// Null for Bitcoin versions such as <c>xpub</c> or <c>tpub</c>.
+        /// </summary>
+        public Network? Network
+        {
+            get
+            {
+                if (_version == HdKeyVersions.Kpub)
+                {
+                    return NKaspa.Network.Mainnet;
+                }
+
+                if (_version == HdKeyVersions.Ktub)
+                {
+                    return NKaspa.Network.Testnet;
+                }
+
+                return null;
+            }
+        }
+
+        private static string DescribeNetwork(uint version)
+        {
+            if (version == HdKeyVersions.Kpub)
+            {
+                return "mainnet";
+            }
+
+            if (version == HdKeyVersions.Ktub)
+            {
+                return "testnet/simnet/devnet";
+            }
+
+            return "non-Kaspa";
+        }
+
+        private static string DescribeVersion(uint version)
+        {
+            switch (version)
+            {
+                case HdKeyVersions.Kpub: return "kpub";
+                case HdKeyVersions.Ktub: return "ktub";
+                case HdKeyVersions.Xpub: return "xpub";
+                case HdKeyVersions.Ypub: return "ypub";
+                case HdKeyVersions.Zpub: return "zpub";
+                case HdKeyVersions.Tpub: return "tpub";
+                default: return "0x" + version.ToString("x8", System.Globalization.CultureInfo.InvariantCulture);
+            }
+        }
         /// <summary>BIP-340 x-only key. Kaspa addresses use this key.</summary>
         /// <exception cref="System.ArgumentException">Schnorr x-only public key is not on the curve. Schnorr x-only public key must be 32 bytes.</exception>
         public PubKey PubKey
