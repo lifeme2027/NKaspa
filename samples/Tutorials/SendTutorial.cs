@@ -248,7 +248,11 @@ namespace NKaspa.Samples.Tutorials
 
             var fee = inputSum - outputSum;
             // This sender pays SendMinimumRelayFee, so only the floor is accepted. Change this check if you
-            // switch to SendEstimatedFees (fee = rate x fee mass, storage included).
+            // switch to SendEstimatedFees (fee = rate x fee mass, storage included), for example:
+            //   var expected = MassCalculator.EstimateFee(rate, MassCalculator.Calculate(tx, entries)).Sompi;
+            //   if (fee != expected) { error.WriteLine("Refusing to broadcast: fee is not the expected fee."); return 2; }
+            // and show the fee to the user before submitting. This floor check passes such a transaction
+            // only when storage mass is below compute mass, so it does not adapt by itself.
             var minimum = MassCalculator.MinimumRelayFee(MassCalculator.Calculate(tx, entries));
             if (fee != minimum)
             {

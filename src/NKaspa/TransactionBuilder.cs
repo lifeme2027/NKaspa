@@ -391,8 +391,8 @@ namespace NKaspa
         /// A rate below <see cref="MinimumRelayFeeRate"/> sompi per gram is rejected (100 after Toccata, 1 before).
         /// The relay mass is still narrower than fee mass. See <see cref="SendMinimumRelayFee"/>.
         /// This is the measure nodes order, select, and evict by. For small outputs it can be many times the minimum relay fee at the same rate:
-        /// paying 0.2 KAS from a 1 KAS input costs 5339300 sompi at <see cref="FeeRate.MinimumRelay"/> (fee mass 53393, mostly storage), against 203600.
-        /// On full mass a small payment costs roughly 0.01 KAS divided by the amount in KAS, times rate / 100. Check the fee before signing.
+        /// paying 0.2 KAS from a 1 KAS input costs 5339300 sompi at <see cref="FeeRate.MinimumRelay"/> (fee mass 53393, all of it storage mass), against 203600.
+        /// On full mass a small payment costs roughly 0.01 KAS divided by the amount in KAS, times rate / 100, and more when the change is small. Show this fee to the user before signing and let them confirm it.
         /// Use it when the node's fee estimate is above 100 sompi/gram or a floor-fee transaction does not confirm.
         /// </summary>
         /// <exception cref="System.ArgumentOutOfRangeException">Fee rate is below the builder minimum relay rate.</exception>
