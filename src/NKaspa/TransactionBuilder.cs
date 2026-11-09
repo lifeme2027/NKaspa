@@ -89,13 +89,16 @@ namespace NKaspa
         /// <summary>
         /// Sompi charged for one gram when <see cref="SendMinimumRelayFee"/> runs, and the lowest rate <see cref="SendEstimatedFees"/> accepts.
         /// The default is 100. <see cref="MassPolicy.PreToccata"/> uses 1.
+        /// Raising it only multiplies the relay mass, which leaves storage mass out. Nodes rank by fee divided by fee mass, storage included,
+        /// so this barely raises a small payment's feerate as nodes see it: 0.2 KAS from a 1 KAS input at 150 is still only about 5.8 sompi/gram there.
+        /// When the node's fee estimate is above 100, use <see cref="SendEstimatedFees"/> instead.
         /// </summary>
         public ulong MinimumRelayFeeRate { get; set; }
 
         /// <summary>
         /// When false, an explicit <see cref="SendFees"/> below the minimum relay fee throws.
         /// The floor is 100 sompi times the larger of compute mass and normalized transient mass.
-        /// Storage mass is not part of that floor. A standard one-input Schnorr payment is about 0.002 KAS.
+        /// Storage mass is not part of that floor. A standard one-input Schnorr payment (compute mass 2036 grams) is about 0.002 KAS.
         /// The default is false. <see cref="SendMinimumRelayFee"/> already pays this floor.
         /// </summary>
         public bool AllowBelowMinimumRelayFee { get; set; }
@@ -387,6 +390,10 @@ namespace NKaspa
         /// Fee mass is the maximum of compute mass, normalized transient mass, and normalized storage mass.
         /// A rate below <see cref="MinimumRelayFeeRate"/> sompi per gram is rejected (100 after Toccata, 1 before).
         /// The relay mass is still narrower than fee mass. See <see cref="SendMinimumRelayFee"/>.
+        /// This is the measure nodes order, select, and evict by. For small outputs it can be many times the minimum relay fee at the same rate:
+        /// paying 0.2 KAS from a 1 KAS input costs 5339300 sompi at <see cref="FeeRate.MinimumRelay"/> (fee mass 53393, mostly storage), against 203600.
+        /// On full mass a small payment costs roughly 0.01 KAS divided by the amount in KAS, times rate / 100. Check the fee before signing.
+        /// Use it when the node's fee estimate is above 100 sompi/gram or a floor-fee transaction does not confirm.
         /// </summary>
         /// <exception cref="System.ArgumentOutOfRangeException">Fee rate is below the builder minimum relay rate.</exception>
         public TransactionBuilder SendEstimatedFees(FeeRate feeRate)
@@ -405,7 +412,10 @@ namespace NKaspa
         /// <summary>
         /// Pays the minimum relay fee, solved from the signed transaction.
         /// The fee is <see cref="MinimumRelayFeeRate"/> sompi times the larger of compute mass and normalized transient mass.
-        /// The default rate is 100. Storage mass is not included. A standard one-input Schnorr payment with change is 2036 grams, 203600 sompi, about 0.002 KAS.
+        /// The default rate is 100. Storage mass is not included. A standard one-input Schnorr payment with change has compute mass 2036 grams, 203600 sompi, about 0.002 KAS.
+        /// Nodes accept this floor but rank by fee divided by fee mass, storage included. Paying 0.2 KAS from a 1 KAS input this way (storage mass 52531)
+        /// gives only about 3.9 sompi/gram by that measure. This is enough while the node's fee estimate buckets are all at 100 sompi/gram.
+        /// When the estimate is higher or the transaction does not confirm, use <see cref="SendEstimatedFees"/>.
         /// Cannot be combined with <see cref="SendFees"/> or <see cref="SendEstimatedFees"/>.
         /// </summary>
         public TransactionBuilder SendMinimumRelayFee()

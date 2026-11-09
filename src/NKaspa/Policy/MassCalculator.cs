@@ -149,6 +149,8 @@ namespace NKaspa.Policy
         /// <summary>
         /// Compute mass of a standard version-0 Schnorr payment: one input, a 66-byte signature script, and two 34-byte outputs.
         /// The minimum relay fee for this shape is 203600 sompi, about 0.002 KAS.
+        /// It is not the payment's fee mass. KIP-9 storage mass depends on the amounts: paying 0.2 KAS from a 1 KAS input at this floor has storage mass 52531,
+        /// so its fee mass is 52531, not 2036.
         /// </summary>
         public const ulong StandardSchnorrPaymentMass = 2036;
 
@@ -558,7 +560,8 @@ namespace NKaspa.Policy
         /// <summary>
         /// Minimum relay fee from the Toccata upgrade guide: 100 sompi times <see cref="RelayMass"/>.
         /// Storage mass is not part of this floor.
-        /// A standard one-input Schnorr payment with change is <see cref="StandardSchnorrPaymentMass"/> grams, 203600 sompi, about 0.002 KAS.
+        /// A standard one-input Schnorr payment with change has compute mass <see cref="StandardSchnorrPaymentMass"/> grams, 203600 sompi, about 0.002 KAS.
+        /// Nodes rank by fee divided by fee mass, which includes storage mass; for small outputs this floor is a low feerate by that measure.
         /// </summary>
         public static ulong MinimumRelayFee(TransactionMass mass)
         {

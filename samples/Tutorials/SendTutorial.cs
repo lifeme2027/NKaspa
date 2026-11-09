@@ -32,6 +32,10 @@ namespace NKaspa.Samples.Tutorials
                 new UtxoEntry(100_000_000UL, payer.PubKey.GetScriptPubKey(), 1, false));
 
             // Offline shape only. These mainnet address strings are not broadcast.
+            // SendMinimumRelayFee pays the admission floor: 100 sompi x relay mass (compute 2036 here) = 203600.
+            // Fee mass also includes KIP-9 storage mass (52531 for this 0.2 KAS output at the floor),
+            // so SendEstimatedFees(FeeRate.MinimumRelay) would pay 5339300 sompi (fee mass 53393). The floor is enough while the node's
+            // fee estimate buckets are all at 100 sompi/gram; above that, price full mass with SendEstimatedFees.
             var tx = new TransactionBuilder(Network.Mainnet)
                 .AddKeys(payer)
                 .AddCoins(coin)
@@ -243,6 +247,8 @@ namespace NKaspa.Samples.Tutorials
             }
 
             var fee = inputSum - outputSum;
+            // This sender pays SendMinimumRelayFee, so only the floor is accepted. Change this check if you
+            // switch to SendEstimatedFees (fee = rate x fee mass, storage included).
             var minimum = MassCalculator.MinimumRelayFee(MassCalculator.Calculate(tx, entries));
             if (fee != minimum)
             {

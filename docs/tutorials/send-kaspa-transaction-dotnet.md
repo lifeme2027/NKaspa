@@ -2,7 +2,7 @@
 
 How to Send a Kaspa (KAS) Transaction in C# / .NET.
 
-In .NET, build a Kaspa transaction with NKaspa's `TransactionBuilder`: add keys and coins (UTXOs from `GetUtxosByAddressesAsync`), call `Send(address, Money.Coins(x))`, `SetChange`, `SendMinimumRelayFee()`, then `BuildTransaction(true)`, and broadcast with `SubmitTransactionAsync` on `IKaspaRpcClient`. A standard one-input Schnorr payment with change costs 203,600 sompi (0.002036 KAS) at the minimum relay rate. The mass of that shape is 2036 grams.
+In .NET, build a Kaspa transaction with NKaspa's `TransactionBuilder`: add keys and coins (UTXOs from `GetUtxosByAddressesAsync`), call `Send(address, Money.Coins(x))`, `SetChange`, `SendMinimumRelayFee()`, then `BuildTransaction(true)`, and broadcast with `SubmitTransactionAsync` on `IKaspaRpcClient`. For a standard one-input Schnorr payment with change, `SendMinimumRelayFee()` pays 203,600 sompi (0.002036 KAS), the node's admission floor. That floor comes from the shape's compute mass, 2036 grams. The transaction's fee mass also includes KIP-9 storage mass, which small outputs raise; see [Fees and mass](#fees-and-mass) for when the floor is enough.
 
 Nothing in the library broadcasts by itself. The offline program below does not open a socket. The broadcast method is compiled so the calls stay honest, and `samples/Tutorials` does not call it. Do not pass `--broadcast` to `samples/Spend` unless you intend to spend.
 
@@ -168,7 +168,7 @@ var tx = builder
     .BuildTransaction(true);
 ```
 
-`SendEstimatedFees(FeeRate)` multiplies a rate by the fee mass, which includes normalized storage. `SendMinimumRelayFee` pays the relay floor only. `TransactionBuilder.EstimateFee(FeeRate.MinimumRelay, MassCalculator.StandardSchnorrPaymentMass)` is the static 0.002036 KAS figure.
+`SendEstimatedFees(FeeRate)` multiplies a rate by the fee mass, which includes normalized storage. `SendMinimumRelayFee` pays the relay floor only. For a small payment the two differ many times, even at the same 100 sompi/gram (see [Fees and mass](#fees-and-mass)). `TransactionBuilder.EstimateFee(FeeRate.MinimumRelay, MassCalculator.StandardSchnorrPaymentMass)` is the static 0.002036 KAS floor figure.
 
 ### Change
 
@@ -198,7 +198,7 @@ Match the checks in `samples/Spend` and in `SendTutorial.SendOnTestnetAsync`:
 - One output pays the requested amount to the payee script.
 - Input sompi is at least output sompi.
 - `Script.VerifyScript` on each input, or `tx.Verify(entries)` for every input.
-- The fee equals `MassCalculator.MinimumRelayFee(MassCalculator.Calculate(tx, entries))`.
+- The fee equals `MassCalculator.MinimumRelayFee(MassCalculator.Calculate(tx, entries))`. This check matches the `SendMinimumRelayFee()` code above. If you switch to `SendEstimatedFees`, change it to check the fee you expect instead.
 
 If any check fails, do not call `SubmitTransactionAsync`.
 
@@ -218,13 +218,15 @@ The return value is the transaction id (`uint256`). `false` is the `allowOrphan`
 
 After Toccata, the minimum relay fee is 100 sompi per gram times the larger of compute mass and normalized transient mass. Storage mass is not part of that floor. Under the default limits, normalized transient mass is `2 * estimated bytes`.
 
-| Shape | Relay mass | Minimum relay fee |
+| Shape | Relay mass (compute) | Minimum relay fee (admission floor) |
 | --- | --- | --- |
 | One Schnorr input, payment, and change | 2036 grams | 203600 sompi (0.002036 KAS) |
 | Two inputs, `MustSpend` | 3154 grams | 315400 sompi (0.003154 KAS) |
 | Version 1, compute budget 10 | 2038 grams | 203800 sompi (0.002038 KAS) |
 
-`SendEstimatedFees` can be higher because fee mass also considers normalized storage. The `mass` field in the Spend JSON above is storage mass from the transaction object. It is not the relay mass. The relay mass is the `relay-mass` line.
+These relay masses are compute mass, not the full transaction mass. Fee mass is the largest of compute, normalized transient, and normalized KIP-9 storage mass, and nodes order, select, and evict transactions by fee divided by fee mass. Storage mass rises sharply for small outputs. For the offline sample's shape, 0.2 KAS from a 1 KAS input, storage mass at the floor is 52531, so the 203600 sompi floor is only about 3.9 sompi/gram by the node's measure. `SendEstimatedFees(FeeRate.MinimumRelay)` pays 5339300 sompi, about 0.053 KAS (fee mass 53393; the larger fee leaves less change). Which one to use depends on the node's fee estimate (`GetFeeEstimateAsync()`). While the `Feerate` of `PriorityBucket` and of every `NormalBuckets` entry is 100 sompi/gram (idle network), `SendMinimumRelayFee` is accepted. When the estimate is above 100 or the transaction does not confirm, price the full mass with `SendEstimatedFees(rate)`, taking the rate from `FeeEstimator.PayableFeerate(estimate)` (lowest bucket, never below 100) or the normal bucket rounded up. Raising `MinimumRelayFeeRate` only scales the relay mass and barely helps a small payment. Priced on full mass, a small payment costs roughly 0.01 KAS divided by the amount in KAS, times rate / 100: about 0.053 KAS for 0.2 KAS, 0.10 KAS for 0.1 KAS, and 0.20 KAS for 0.05 KAS. Check the fee before signing; if it is high, wait for an idle network or send a larger amount. With a change output, a payment of about 0.02 KAS or less cannot be built because storage mass would exceed the 500000 limit; just above that, `SendEstimatedFees` at 100 sompi/gram costs close to 0.5 KAS. This tutorial's sender pays the floor and its broadcast check accepts only the floor.
+
+The `mass` field in the Spend JSON above is storage mass from the transaction object. It is not the relay mass. The relay mass is the `relay-mass` line.
 
 Block ceilings used by the builder are compute 500000, storage 500000, and transient 1000000.
 

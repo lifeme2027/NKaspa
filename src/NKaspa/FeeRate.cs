@@ -5,7 +5,11 @@ namespace NKaspa
     /// A gram is one unit of normalized transaction mass, not a kilobyte.
     /// The minimum relay fee is 100 sompi times the larger of compute mass and normalized transient mass.
     /// Storage mass is not part of that floor. <see cref="Policy.MassCalculator.MinimumRelayFee(Policy.TransactionMass)"/> applies it.
-    /// A standard one-input Schnorr payment with change is 2036 grams, so the floor is 203600 sompi, about 0.002 KAS.
+    /// A standard one-input Schnorr payment with change has compute mass 2036 grams, so the floor is 203600 sompi, about 0.002 KAS.
+    /// That is not the payment's full mass. Fee mass also includes normalized KIP-9 storage mass, which small outputs raise,
+    /// and nodes order, select, and evict transactions by fee divided by fee mass.
+    /// Paying 0.2 KAS from a 1 KAS input has storage mass of about 53000 grams, so <c>SendEstimatedFees(FeeRate.MinimumRelay)</c> pays 5339300 sompi,
+    /// while <c>SendMinimumRelayFee()</c> pays 203600. Using <see cref="MinimumRelay"/> with <c>SendEstimatedFees</c> is not the same as <c>SendMinimumRelayFee</c>.
     /// <see cref="GetFee"/> multiplies this rate by a gram count. It does not itself reject a rate below the relay floor.
     /// </summary>
     public readonly struct FeeRate : IEquatable<FeeRate>
