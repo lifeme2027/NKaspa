@@ -46,5 +46,19 @@ namespace NKaspa
         /// Storage plurality counts an extra 32 bytes when this is set. Sighash does not write it.
         /// </summary>
         public uint256? CovenantId { get; }
+
+        /// <summary>
+        /// DAA-score depth of this entry: <paramref name="virtualDaaScore"/> minus <see cref="BlockDaaScore"/>, clamped at 0.
+        /// An entry accepted at the current virtual DAA score has depth 0. There is no "+1".
+        /// This is not a Bitcoin confirmation count. After Crescendo, DAA score ticks about 10 times per second,
+        /// so the same number is a much shorter time than a block count. Blue score is a different scale
+        /// (<c>GetSinkBlueScoreAsync</c>, <c>RpcChainBlock.BlueScore</c>). The required depth is a business decision, not a protocol constant.
+        /// </summary>
+        /// <param name="virtualDaaScore">Current virtual DAA score, for example from <c>RpcServerInfo.VirtualDaaScore</c>.</param>
+        /// <returns>The non-negative DAA-score difference.</returns>
+        public ulong GetDaaDepth(ulong virtualDaaScore)
+        {
+            return virtualDaaScore > BlockDaaScore ? virtualDaaScore - BlockDaaScore : 0;
+        }
     }
 }

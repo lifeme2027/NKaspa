@@ -31,5 +31,16 @@ namespace NKaspa
         {
             get { return Utxo.ScriptPublicKey; }
         }
+
+        /// <summary>
+        /// DAA-score depth of <see cref="Utxo"/>: <paramref name="virtualDaaScore"/> minus <see cref="UtxoEntry.BlockDaaScore"/>, clamped at 0.
+        /// See <see cref="UtxoEntry.GetDaaDepth"/>.
+        /// </summary>
+        /// <param name="virtualDaaScore">Current virtual DAA score, for example from <c>RpcServerInfo.VirtualDaaScore</c>.</param>
+        /// <returns>The non-negative DAA-score difference.</returns>
+        public ulong GetDaaDepth(ulong virtualDaaScore)
+        {
+            return Utxo.GetDaaDepth(virtualDaaScore);
+        }
     }
 }
