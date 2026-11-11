@@ -189,6 +189,46 @@ namespace NKaspa.Tests
             Assert.Equal(address, fromPublic.GetAddress(Network.Mainnet).ToString());
         }
 
+        [Fact]
+        public void ExtPubKey_equality_includes_version_and_matches_the_operators()
+        {
+            using var master = ExtKey.CreateFromSeed(Encoders.Hex.DecodeData("000102030405060708090a0b0c0d0e0f"));
+            using var account = master.Derive(KeyPath.KaspaAccount(0));
+            var neutered = account.Neuter();
+            var kpub = ExtPubKey.Parse(neutered.ToString(Network.Mainnet));
+            var ktub = ExtPubKey.Parse(neutered.ToString(Network.Testnet));
+            var kpubAgain = ExtPubKey.Parse(kpub.ToBase58());
+            var simnet = ExtPubKey.Parse(neutered.ToString(Network.Simnet));
+            var devnet = ExtPubKey.Parse(neutered.ToString(Network.Devnet));
+
+            Assert.NotEqual(kpub.Version, ktub.Version);
+            Assert.Equal(Network.Mainnet.ExtPubKeyVersion, kpub.Version);
+            Assert.Equal(Network.Testnet.ExtPubKeyVersion, ktub.Version);
+            Assert.Equal(ktub.Version, simnet.Version);
+            Assert.Equal(ktub.Version, devnet.Version);
+
+            Assert.True(kpub.Equals(kpubAgain));
+            Assert.True(kpub.Equals((object)kpubAgain));
+            Assert.True(kpub == kpubAgain);
+            Assert.False(kpub != kpubAgain);
+            Assert.Equal(kpub.GetHashCode(), kpubAgain.GetHashCode());
+
+            Assert.False(kpub.Equals(ktub));
+            Assert.False(kpub.Equals((object)ktub));
+            Assert.False(kpub == ktub);
+            Assert.True(kpub != ktub);
+            Assert.NotEqual(kpub.GetHashCode(), ktub.GetHashCode());
+            Assert.Equal(2, new HashSet<ExtPubKey> { kpub, ktub }.Count);
+
+            Assert.True(ktub.Equals(simnet));
+            Assert.True(ktub == devnet);
+            Assert.True((ExtPubKey?)null == null);
+            Assert.False(kpub == null);
+            Assert.False(null == kpub);
+            Assert.True(kpub != null);
+            Assert.False(kpub.Equals(null));
+        }
+
         private static void AssertChain(string seedHex, params string[] rows)
         {
             using var master = ExtKey.CreateFromSeed(Encoders.Hex.DecodeData(seedHex));

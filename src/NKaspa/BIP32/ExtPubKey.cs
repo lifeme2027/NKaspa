@@ -363,7 +363,12 @@ namespace NKaspa
             return ToBase58();
         }
 
-        /// <inheritdoc />
+        /// <summary>
+        /// True when <paramref name="other"/> has the same key material, depth, child index,
+        /// parent fingerprint, chain code, and <see cref="Version"/>.
+        /// A mainnet <c>kpub</c> and a testnet <c>ktub</c> of the same key are not equal.
+        /// Testnet, simnet, and devnet share the <c>ktub</c> version bytes, so this comparison cannot separate those three.
+        /// </summary>
         public bool Equals(ExtPubKey? other)
         {
             if (other is null)
@@ -371,7 +376,8 @@ namespace NKaspa
                 return false;
             }
 
-            return _depth == other._depth
+            return _version == other._version
+                && _depth == other._depth
                 && _child == other._child
                 && _parentFingerprint.Equals(other._parentFingerprint)
                 && _compressed.Equals(other._compressed)
@@ -387,7 +393,24 @@ namespace NKaspa
         /// <inheritdoc />
         public override int GetHashCode()
         {
-            return (_depth * 397) ^ (int)_child ^ _compressed.GetHashCode();
+            return (_depth * 397) ^ (int)_child ^ (int)_version ^ _compressed.GetHashCode();
+        }
+
+        /// <summary>Returns whether two extended public keys compare equal, including <see cref="Version"/>. Two null references are equal.</summary>
+        public static bool operator ==(ExtPubKey? left, ExtPubKey? right)
+        {
+            if (left is null)
+            {
+                return right is null;
+            }
+
+            return left.Equals(right);
+        }
+
+        /// <summary>Returns whether two extended public keys differ, including <see cref="Version"/>. A null reference differs from any key.</summary>
+        public static bool operator !=(ExtPubKey? left, ExtPubKey? right)
+        {
+            return !(left == right);
         }
     }
 }

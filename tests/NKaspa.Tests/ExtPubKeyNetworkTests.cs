@@ -111,7 +111,14 @@ namespace NKaspa.Tests
         {
             Assert.Equal(Kpub, ExtPubKey.Parse(Kpub).ToString());
             Assert.Equal(Ktub, ExtPubKey.Parse(Ktub).ToString());
-            Assert.Equal(ExtPubKey.Parse(Kpub), ExtPubKey.Parse(Ktub));
+        }
+
+        [Fact]
+        public void Parse_without_network_kpub_and_ktub_of_the_same_key_are_not_equal()
+        {
+            // 6bd5b83 still compared key material only and asserted these were Equal.
+            // Equality now includes Version, so a kpub and a ktub of the same key differ.
+            Assert.NotEqual(ExtPubKey.Parse(Kpub), ExtPubKey.Parse(Ktub));
         }
     }
 }

@@ -5,6 +5,10 @@
 - `UtxoEntry.GetDaaDepth(virtualDaaScore)` and `Coin.GetDaaDepth(virtualDaaScore)` return `virtualDaaScore - BlockDaaScore`, clamped at 0, with no "+1". An entry accepted at the current virtual DAA score has depth 0. This is not a Bitcoin confirmation count. Blue score is a different scale. The required depth is a business decision, not a protocol constant.
 - `ExtPubKey.Parse(string, Network)` requires the public version of that network (`kpub` on mainnet, `ktub` on testnet, simnet, and devnet). A mismatch throws `FormatException` whose message names the expected and the actual network, for example `expected testnet (ktub), actual mainnet (kpub)`. `ExtPubKey.TryParse(string, Network, out ExtPubKey)` returns false instead of throwing. `ExtPubKey.Network` is read-only and comes from the stored version: `kpub` is `Network.Mainnet`, `ktub` is `Network.Testnet` (simnet and devnet share that version), and Bitcoin versions such as `xpub` are null. `ExtPubKey.Parse(string)` is unchanged and still accepts every public version. `samples/AspNetCheckout` uses the new overload.
 
+### Breaking changes vs 0.1.11-alpha
+
+- `ExtPubKey.Equals` and `GetHashCode` now include `Version`. A mainnet `kpub` and a testnet `ktub` with the same key material are no longer equal, and no longer collapse in a `HashSet` or dictionary. `operator ==` and `!=` match `Equals` (they were reference equality). Testnet, simnet, and devnet still share the `ktub` version bytes, so Version-based equality cannot separate those three.
+
 ## 0.1.11-alpha
 
 Borsh wRPC client beside the existing JSON client.
