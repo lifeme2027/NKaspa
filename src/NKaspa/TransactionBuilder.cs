@@ -686,52 +686,14 @@ namespace NKaspa
         /// <summary>
         /// True when <paramref name="transaction"/> spends known coins, verifies every signature,
         /// pays every <see cref="Send(ScriptPubKey, Money)"/> output, and stays within <see cref="MaximumMass"/>.
+        /// A null transaction, a version mismatch, a missing or duplicated coin, a failed signature,
+        /// a missing send output, an unexpected output, or a mass that exceeds a cap returns false.
+        /// <see cref="System.ArgumentException"/> and <see cref="System.NotSupportedException"/> from mass calculation are also returned as false.
+        /// This method does not throw <see cref="System.ArgumentNullException"/> for a null transaction.
         /// </summary>
-        /// <exception cref="System.ArgumentNullException"><paramref name="transaction"/> is null.</exception>
-        /// <exception cref="System.ArgumentOutOfRangeException">BLAKE2b digest size must be from 1 to 64 bytes.</exception>
-        /// <exception cref="System.ArgumentException">
-        /// One spent UTXO entry is required per input. A non-coinbase transaction needs at least one input.
-        /// Output amount and plurality must be non-zero. Input amount and plurality must be non-zero. A
-        /// transaction needs at least one output. Subnetwork id must be 20 bytes. Spent output {i.ToString()}
-        /// is missing. The spent output list must have one entry per input. The spent output for this input is
-        /// missing. BLAKE3 key must be 32 bytes. wRPC request is missing a numeric id. Set PointOfView or
-        /// ChainBlock, not both. PointOfView is the selected parent P. ChainBlock is the chain block B whose
-        /// selected parent becomes P. Sighash type is not one of the six Kaspa values. BLAKE2b key must be at
-        /// most 64 bytes.
-        /// </exception>
-        /// <exception cref="System.FormatException">
-        /// Expected a boolean for isChainBlock. Expected a hex hash for {name}. uint256 hex must be 32 bytes.
-        /// uint256 requires 32 bytes. Hex string contains a non-hex character. Hex string length must be even.
-        /// Expected an unsigned 64-bit integer. JSON number does not fit in an unsigned 64-bit integer.
-        /// Expected a parent hash. Expected parent hashes. Expected an array for parents. Missing JSON string
-        /// {name}. Missing JSON property {name}. Hash is missing. networkId is not a string or an object.
-        /// </exception>
-        /// <exception cref="System.InvalidOperationException">
-        /// WebSocket is not connected. Call ConnectAsync first. Transaction input is missing an outpoint.
-        /// BLAKE2b hasher is already finished. Transaction output is missing a script. SHA256 did not produce a
-        /// digest.
-        /// </exception>
+        /// <param name="transaction">The transaction to check. Null returns false.</param>
+        /// <returns>True when the transaction matches the builder's coins and sends and stays within the mass caps.</returns>
         /// <exception cref="System.OverflowException">Normalized mass does not fit in 64 bits. Input amount mean does not fit in 64 bits.</exception>
-        /// <exception cref="NKaspa.RPC.KaspaRpcException">RPC response has no params. RPC response id does not match the request. RPC error.</exception>
-        /// <exception cref="NKaspa.RPC.ConsensusSeqCommitException">
-        /// acceptedIdMerkleRoot is missing for {target.Hash}. seq commitment was requested for {target.Hash},
-        /// which is not a selected-parent ancestor of {pov.Hash}. header blueScore does not match verboseData
-        /// blueScore for {block.Hash}. blueScore is missing for {block.Hash}. getBlockDagInfo.sink changed from
-        /// {previous} to {dag.Sink} and the new selected chain does not contain {anchor}.
-        /// verboseData.isChainBlock is missing for {current.Hash}. selected parent chain cycled at
-        /// {current.Hash}. isChainBlock is false for {block.Hash} on the selected chain.
-        /// verboseData.isChainBlock is missing for {block.Hash}. getBlock did not return {hash}. The node data
-        /// is incomplete. verboseData.hash {block.VerboseHash} does not match the requested block {block.Hash}.
-        /// header.hash {block.HeaderHash} does not match the requested block {block.Hash}. Request limit of
-        /// {_maxRequests.ToString(System.Globalization.CultureInfo.InvariantCulture)} was reached before the
-        /// selected parent chain could be checked. blue score does not decrease from {child.Hash}
-        /// ({childScore.ToString(System.Globalization.CultureInfo.InvariantCulture)}) to selected parent
-        /// {parent.Hash} ({parentScore.ToString(System.Globalization.CultureInfo.InvariantCulture)}). selected
-        /// parent walk reached {block.Hash} but isChainBlock is false. isChainBlock is false for {block.Hash}
-        /// and getBlockDagInfo.sink changed from {previous} to {again.Sink}. getBlockDagInfo failed:
-        /// {ex.Message}. selectedParentHash {block.SelectedParentHash} does not match the first direct parent
-        /// {block.DirectParent} of {block.Hash}. Further failures of this type use the same exception.
-        /// </exception>
         public bool Verify(Transaction transaction)
         {
             if (transaction == null || transaction.Version != Version)
