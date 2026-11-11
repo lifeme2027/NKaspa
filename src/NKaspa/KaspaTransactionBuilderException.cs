@@ -175,6 +175,25 @@ namespace NKaspa
         }
 
         /// <summary>
+        /// Creates <see cref="KaspaTransactionBuilderReason.MassExceeded"/> when KIP-9 storage mass already exceeds the cap without a change output.
+        /// Sets <see cref="Mass"/> and <see cref="Cap"/>. The message names the payment output that dominates the mass.
+        /// </summary>
+        public static KaspaTransactionBuilderException StorageMassExceededByPayment(ulong mass, ulong cap, int outputIndex, ulong outputSompi, ulong outputTerm)
+        {
+            var invariant = CultureInfo.InvariantCulture;
+            var message =
+                "KIP-9 storage mass " + mass.ToString(invariant)
+                + " exceeds the " + cap.ToString(invariant)
+                + " storage-mass limit without a change output. Output "
+                + outputIndex.ToString(invariant)
+                + " (" + outputSompi.ToString(invariant)
+                + " sompi) has a storage-mass term of "
+                + outputTerm.ToString(invariant)
+                + ". Small outputs cost storage mass of about 10^12 / amount; send a larger amount, or spend many small inputs (compounding) so the input term offsets it.";
+            return new KaspaTransactionBuilderException(KaspaTransactionBuilderReason.MassExceeded, message, mass: mass, cap: cap);
+        }
+
+        /// <summary>
         /// Creates <see cref="KaspaTransactionBuilderReason.ChangeUnfoldable"/>.
         /// The message says the change would exceed the mass limit and names <c>MaxFoldedChange</c>.
         /// </summary>

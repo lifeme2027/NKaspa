@@ -14,7 +14,8 @@ namespace NKaspa
     /// A larger change output that cannot be built (mass over the limit, or a storage-mass fee the surplus cannot pay)
     /// is folded into the fee only when the amount is at most <see cref="MaxFoldedChange"/> and within <see cref="MaxFoldedFeeFactor"/> of the fee that transaction needs.
     /// Those two limits are public. A caller can raise them. They are wallet safety limits, not consensus rules. Raising them can burn more sompi into the fee.
-    /// A larger unbuildable change throws <see cref="KaspaTransactionBuilderException"/> with <see cref="KaspaTransactionBuilderReason.ChangeUnfoldable"/>. It is not burned as a fee.
+    /// A payment whose KIP-9 storage mass already exceeds the storage cap without a change output throws <see cref="KaspaTransactionBuilderException"/> with <see cref="KaspaTransactionBuilderReason.MassExceeded"/> and names that payment output.
+    /// A larger unbuildable change throws <see cref="KaspaTransactionBuilderException"/> with <see cref="KaspaTransactionBuilderReason.ChangeUnfoldable"/> only when a no-change transaction would fit but the change cannot be folded. It is not burned as a fee.
     /// <see cref="ChangeFoldedIntoFee"/> is the sompi removed from change on the last successful build. It is not the total fee.
     /// <see cref="Policy.TransactionMass"/> does not repeat that amount.
     /// The fee mass must stay within <see cref="MaximumMass"/> and within <see cref="MassLimits"/>.
@@ -886,6 +887,16 @@ namespace NKaspa
                 return transaction;
             }
 
+            if (PaymentOutputsAlreadyExceedStorage(selected, out var paymentStorage, out var outputIndex, out var outputSompi, out var outputTerm))
+            {
+                throw KaspaTransactionBuilderException.StorageMassExceededByPayment(
+                    paymentStorage,
+                    PaymentStorageCap(),
+                    outputIndex,
+                    outputSompi,
+                    outputTerm);
+            }
+
             if (!TryFoldChange(selected, sendSum, change, ref fee, out transaction))
             {
                 var cap = MinimumChange.Sompi > MaxFoldedChange.Sompi ? MinimumChange.Sompi : MaxFoldedChange.Sompi;
@@ -894,6 +905,73 @@ namespace NKaspa
 
             foldedAmount = checked(foldedAmount + change);
             return transaction;
+        }
+
+        private bool PaymentOutputsAlreadyExceedStorage(
+            List<Coin> selected,
+            out ulong storage,
+            out int dominantIndex,
+            out ulong dominantAmount,
+            out ulong dominantTerm)
+        {
+            storage = 0;
+            dominantIndex = 0;
+            dominantAmount = 0;
+            dominantTerm = 0;
+            if (_sends.Count == 0 || selected.Count == 0)
+            {
+                return false;
+            }
+
+            var inputs = new ulong[selected.Count];
+            for (var i = 0; i < selected.Count; i++)
+            {
+                inputs[i] = selected[i].Amount.Sompi;
+            }
+
+            var outputs = new ulong[_sends.Count];
+            for (var i = 0; i < _sends.Count; i++)
+            {
+                var amount = _sends[i].Value.Sompi;
+                outputs[i] = amount;
+                if (amount == 0)
+                {
+                    continue;
+                }
+
+                var term = MassCalculator.StorageMassParameter / amount;
+                if (term > dominantTerm)
+                {
+                    dominantTerm = term;
+                    dominantIndex = i;
+                    dominantAmount = amount;
+                }
+            }
+
+            try
+            {
+                storage = MassCalculator.StorageMass(inputs, outputs);
+            }
+            catch (ArgumentException)
+            {
+                return false;
+            }
+            catch (OverflowException)
+            {
+                return false;
+            }
+
+            return storage > PaymentStorageCap();
+        }
+
+        /// <summary>
+        /// Cap used when a payment's storage mass already exceeds a no-change transaction's limit:
+        /// the lesser of <see cref="BlockMassLimits.Storage"/> and <see cref="MaximumMass"/>.
+        /// After Toccata both are 500000. <see cref="MassPolicy.PreToccata"/> sets <see cref="MaximumMass"/> to 100000.
+        /// </summary>
+        private ulong PaymentStorageCap()
+        {
+            return MassLimits.Storage < MaximumMass ? MassLimits.Storage : MaximumMass;
         }
 
         private bool ChangeOutputUnbuildable(Transaction transaction, List<Coin> selected, ulong sendSum)
