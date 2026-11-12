@@ -436,7 +436,7 @@ namespace NKaspa.Tests
             Assert.Equal(500_000UL, error.Cap);
         }
 
-                private static KaspaTransactionBuilderException AssertBuilder(Action build)
+        private static KaspaTransactionBuilderException AssertBuilder(Action build)
         {
             var error = Assert.Throws<KaspaTransactionBuilderException>(build);
             Assert.IsAssignableFrom<InvalidOperationException>(error);
