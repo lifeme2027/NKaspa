@@ -379,6 +379,8 @@ namespace NKaspa.Tests
             Assert.Equal(100_000UL, error.Cap);
             Assert.Null(error.Change);
             Assert.Contains("Output 0 (" + pay.ToString(System.Globalization.CultureInfo.InvariantCulture) + " sompi)", error.Message, StringComparison.Ordinal);
+            Assert.Contains("exceeds the 100000 mass limit for this transaction", error.Message, StringComparison.Ordinal);
+            Assert.DoesNotContain("storage-mass limit", error.Message, StringComparison.Ordinal);
             Assert.DoesNotContain("Change would exceed the mass limit", error.Message, StringComparison.Ordinal);
         }
 

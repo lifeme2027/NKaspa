@@ -14,7 +14,7 @@ namespace NKaspa
     /// A larger change output that cannot be built (mass over the limit, or a storage-mass fee the surplus cannot pay)
     /// is folded into the fee only when the amount is at most <see cref="MaxFoldedChange"/> and within <see cref="MaxFoldedFeeFactor"/> of the fee that transaction needs.
     /// Those two limits are public. A caller can raise them. They are wallet safety limits, not consensus rules. Raising them can burn more sompi into the fee.
-    /// A payment whose KIP-9 storage mass already exceeds the storage cap without a change output throws <see cref="KaspaTransactionBuilderException"/> with <see cref="KaspaTransactionBuilderReason.MassExceeded"/> and names that payment output.
+    /// A payment whose KIP-9 storage mass already exceeds the applicable cap without a change output throws <see cref="KaspaTransactionBuilderException"/> with <see cref="KaspaTransactionBuilderReason.MassExceeded"/> and names that payment output.
     /// A larger unbuildable change throws <see cref="KaspaTransactionBuilderException"/> with <see cref="KaspaTransactionBuilderReason.ChangeUnfoldable"/> only when a no-change transaction would fit but the change cannot be folded. It is not burned as a fee.
     /// <see cref="ChangeFoldedIntoFee"/> is the sompi removed from change on the last successful build. It is not the total fee.
     /// <see cref="Policy.TransactionMass"/> does not repeat that amount.

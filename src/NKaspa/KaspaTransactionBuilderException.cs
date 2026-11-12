@@ -175,8 +175,8 @@ namespace NKaspa
         }
 
         /// <summary>
-        /// Creates <see cref="KaspaTransactionBuilderReason.MassExceeded"/> when KIP-9 storage mass already exceeds the cap without a change output.
-        /// Sets <see cref="Mass"/> and <see cref="Cap"/>. The message names the payment output that dominates the mass.
+        /// Creates <see cref="KaspaTransactionBuilderReason.MassExceeded"/> when KIP-9 storage mass already exceeds the applicable cap without a change output.
+        /// Sets <see cref="Mass"/> to the payment-only storage mass and <see cref="Cap"/> to the applicable cap. The message names the payment output that dominates the mass.
         /// </summary>
         public static KaspaTransactionBuilderException StorageMassExceededByPayment(ulong mass, ulong cap, int outputIndex, ulong outputSompi, ulong outputTerm)
         {
@@ -184,7 +184,7 @@ namespace NKaspa
             var message =
                 "KIP-9 storage mass " + mass.ToString(invariant)
                 + " exceeds the " + cap.ToString(invariant)
-                + " storage-mass limit without a change output. Output "
+                + " mass limit for this transaction without a change output. Output "
                 + outputIndex.ToString(invariant)
                 + " (" + outputSompi.ToString(invariant)
                 + " sompi) has a storage-mass term of "
