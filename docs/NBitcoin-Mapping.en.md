@@ -356,7 +356,7 @@ When every resolver fails, `ResolveAsync` returns the first fallback WebSocket U
 
 ## Later 0.1.10 fixes
 
-Follow-up from a Linux review (against `f41c86a`) and wallet notes R1/R10. The version stayed 0.1.10-alpha.
+Follow-up from a Linux review (against `f41c86a`) and from later wallet-side feedback. The version stayed 0.1.10-alpha.
 
 Checksum: twelve `abandon` words have a bad checksum. The lenient constructor `new Mnemonic(sentence)` still does not throw, and `IsValidChecksum` is false, so user input can be inspected. `Mnemonic.Parse` and `Mnemonic.ParseValidated` throw `FormatException` with the message exactly `BIP39 checksum does not match.`. `requireValidChecksum: true` throws the same way. `DeriveSeed` and `DeriveExtKey` throw `InvalidOperationException` on a bad checksum. The message contains `allowInvalidChecksum: true`. Passing `allowInvalidChecksum: true` still derives from those words. That is not a recoverable wallet. The seed passphrase is the NFKD of `ToPhrase()`, not the redacted `ToString()`.
 
