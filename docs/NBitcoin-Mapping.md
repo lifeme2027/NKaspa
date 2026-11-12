@@ -358,7 +358,7 @@ System.Text.Json 通过 `KeystoreSecretJsonConverter` 拒绝读写，消息正�
 
 ## 0.1.10 后续修复
 
-Linux 审查（对照 `f41c86a`，测试者 测试1）和钱包组 R1/R10 的后续改动。没有改版本号，仍是 0.1.10-alpha。
+Linux 审查（对照 `f41c86a`）和钱包组 R1/R10 的后续改动。没有改版本号，仍是 0.1.10-alpha。
 
 校验和：12 个 `abandon` 的校验和是错的。宽松构造 `new Mnemonic(sentence)` 仍不抛，`IsValidChecksum` 为 false，方便检查用户输入。`Mnemonic.Parse` 与 `Mnemonic.ParseValidated` 抛 `FormatException`，消息正好是 `BIP39 checksum does not match.`。`requireValidChecksum: true` 同样抛。`DeriveSeed` 和 `DeriveExtKey` 在校验和错误时抛 `InvalidOperationException`，消息含 `allowInvalidChecksum: true`。显式传入 `allowInvalidChecksum: true` 仍会从这些词派生，这不是可恢复的钱包。种子的口令是 `ToPhrase()` 的 NFKD，不是已经脱敏的 `ToString()`。
 
