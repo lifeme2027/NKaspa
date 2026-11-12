@@ -385,6 +385,30 @@ namespace NKaspa.Tests
         }
 
         [Fact]
+        public void Maximum_mass_above_the_storage_cap_leaves_the_payment_cap_at_500000()
+        {
+            using var payer = Key.Parse(SecretA);
+            using var payee = Key.Parse(SecretB);
+            var coin = CoinOf(payer, 100_000_000, 908, 0);
+            var pay = 1_900_000UL;
+            var builder = new TransactionBuilder(Network.Testnet)
+            {
+                MaximumMass = 900_000UL,
+            }
+                .AddKeys(payer)
+                .AddCoins(coin)
+                .Send(payee.GetAddress(Network.Testnet), new Money(pay))
+                .SetChange(payer.GetAddress(Network.Testnet))
+                .SendMinimumRelayFee();
+            var paymentOnlyStorage = MassCalculator.StorageMass(new ulong[] { coin.Amount.Sompi }, new ulong[] { pay });
+            Assert.InRange(paymentOnlyStorage, 500_001UL, 900_000UL);
+            var error = AssertBuilder(() => builder.BuildTransaction(true));
+            Assert.Equal(KaspaTransactionBuilderReason.MassExceeded, error.Reason);
+            Assert.Equal(paymentOnlyStorage, error.Mass);
+            Assert.Equal(500_000UL, error.Cap);
+        }
+
+        [Fact]
         public void Multiple_payment_outputs_sum_storage_and_the_message_names_the_dominant_output()
         {
             using var payer = Key.Parse(SecretA);
