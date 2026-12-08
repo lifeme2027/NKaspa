@@ -6,7 +6,7 @@
 
 状态只用三种：
 
-- **已实现**：这一版（0.1.11-alpha）里有对应类型，范围以代码为准。
+- **已实现**：这一版（0.1.12-alpha）里有对应类型，范围以代码为准。
 - **计划中**：后面阶段要做，或只做 Kaspa 自己的等价物，不照搬比特币协议。
 - **无需实现**：Kaspa 没有这套机制，或它不该出现在这个库里。
 
@@ -298,7 +298,7 @@ Mass：当前 rusty-kaspa master 的 mainnet、testnet（suffix 10）、simnet�
 
 ## 0.1.11 蓝分、coinbase 成熟度、密钥库
 
-版本号仍是 0.1.11-alpha。
+版本号是 0.1.12-alpha。
 
 蓝分。rusty-kaspa `GetBlockDagInfoResponse`（`rpc/core/src/model/message.rs`）没有 `blueScore`。Borsh 字段顺序是 `network`、`blockCount`、`headerCount`、`tipHashes`、`difficulty`、`pastMedianTime`、`virtualParentHashes`、`pruningPointHash`、`virtualDaaScore`、`sink`。本库不在这条 Borsh 记录末尾多读一个 u64。JSON 可以多一个 `blueScore`。缺这个字段时 `RpcBlockDagInfo.BlueScore` 是 0。`GetBlockDagInfoAsync` 不会顺手调用 `getSinkBlueScore`。sink 的蓝分是 `GetSinkBlueScoreAsync`（JSON 方法 `getSinkBlueScore`，Borsh 操作码 138）。响应是 serializer 版本 1，然后一个 u64 `blueScore`。这是 virtual selected parent（sink）的蓝分，旧名是 `GetVirtualSelectedParentBlueScore`。`GetVirtualChainFromBlockAsync`（操作码 128）的请求是 serializer 版本 2：`startHash`、`includeAcceptedTransactionIds`、可选的 `minConfirmationCount`。响应是版本 1：`removedChainBlockHashes`、`addedChainBlockHashes`、`acceptedTransactionIds`。这条响应没有蓝分。带区块头的 `GetVirtualChainFromBlockV2`（操作码 151）不读。区块头本来就有 `blueScore`。`blueWork` 是 `header.rs` 的 `BlueWorkType`（`Uint192`），24 字节小端。JSON 十六进制可以不补前导零，奇数长度会在左边补一个半字节。`RpcChainBlock.BlueWork` 和 `RpcBlockAdded.BlueWork` 在字段存在时保存这 24 字节。
 

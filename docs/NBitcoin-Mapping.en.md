@@ -6,7 +6,7 @@ The NBitcoin tree used for this map is the read-only reference `01NBitcoin/NBitc
 
 Status values:
 
-- **Implemented**: this release (0.1.11-alpha) has the type. The code is the limit of the claim.
+- **Implemented**: this release (0.1.12-alpha) has the type. The code is the limit of the claim.
 - **Planned**: a later phase, or a Kaspa-specific equivalent that does not copy Bitcoin.
 - **Not applicable**: Kaspa has no such mechanism, or it does not belong in this library.
 
@@ -296,7 +296,7 @@ Public subscription methods are `NotifyUtxosChangedAsync`, `NotifyVirtualDaaScor
 
 ## 0.1.11 blue score, coinbase maturity, and keystore
 
-The version stays 0.1.11-alpha.
+The version is 0.1.12-alpha.
 
 Blue score. rusty-kaspa `GetBlockDagInfoResponse` (`rpc/core/src/model/message.rs`) has no `blueScore`. Borsh field order is `network`, `blockCount`, `headerCount`, `tipHashes`, `difficulty`, `pastMedianTime`, `virtualParentHashes`, `pruningPointHash`, `virtualDaaScore`, `sink`. This library does not read an extra u64 at the end of that Borsh record. JSON may add `blueScore`. When the field is absent, `RpcBlockDagInfo.BlueScore` is 0. `GetBlockDagInfoAsync` does not call `getSinkBlueScore`. The sink blue score is `GetSinkBlueScoreAsync` (JSON method `getSinkBlueScore`, Borsh op 138). The response is serializer version 1, then one u64 `blueScore`. That is the blue score of the virtual selected parent (the sink). The old name was `GetVirtualSelectedParentBlueScore`. `GetVirtualChainFromBlockAsync` (op 128) sends serializer version 2: `startHash`, `includeAcceptedTransactionIds`, and optional `minConfirmationCount`. The response is version 1: `removedChainBlockHashes`, `addedChainBlockHashes`, `acceptedTransactionIds`. That response has no blue score. `GetVirtualChainFromBlockV2` (op 151), which returns headers, is not read. Block headers already carry `blueScore`. `blueWork` is `BlueWorkType` (`Uint192`) in `header.rs`: 24 little-endian bytes. JSON hex may drop leading zeros. An odd length is padded by one nibble on the left. `RpcChainBlock.BlueWork` and `RpcBlockAdded.BlueWork` store those 24 bytes when the field is present.
 

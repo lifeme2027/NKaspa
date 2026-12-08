@@ -6,7 +6,7 @@ In .NET, build a Kaspa transaction with NKaspa's `TransactionBuilder`: add keys 
 
 Nothing in the library broadcasts by itself. The offline program below does not open a socket. The broadcast method is compiled so the calls stay honest, and `samples/Tutorials` does not call it. Do not pass `--broadcast` to `samples/Spend` unless you intend to spend.
 
-This repository is **0.1.11-alpha**. NuGet's newest published package is **0.1.10-alpha** (`0.1.9-alpha` is also published). `KaspaRpcClient`, Borsh, path-based Auto encoding, gRPC-port rejection, and `KaspaRpcEncodingMismatchException` require 0.1.11-alpha. `KaspaWebSocketOptions`, `MassPolicy`, `Network.IsToccataActive`, `MassPolicyAt`, `TransactionBuilder(network, virtualDaaScore)`, the `toccataActive:` constructor, and the folded-change cap require 0.1.10-alpha. The basic `AddKeys` / `AddCoins` / `Send` / `SetChange` / `SendMinimumRelayFee` / `BuildTransaction` chain is older.
+This repository is **0.1.12-alpha**. NuGet's newest published package is **0.1.10-alpha** (`0.1.9-alpha` is also published). `KaspaRpcClient`, Borsh, path-based Auto encoding, gRPC-port rejection, and `KaspaRpcEncodingMismatchException` require 0.1.11-alpha. `KaspaWebSocketOptions`, `MassPolicy`, `Network.IsToccataActive`, `MassPolicyAt`, `TransactionBuilder(network, virtualDaaScore)`, the `toccataActive:` constructor, and the folded-change cap require 0.1.10-alpha. The basic `AddKeys` / `AddCoins` / `Send` / `SetChange` / `SendMinimumRelayFee` / `BuildTransaction` chain is older.
 
 `IKaspaRpcClient` is declared in `src/NKaspa/RPC/RpcModels.cs`, namespace `NKaspa.RPC`.
 

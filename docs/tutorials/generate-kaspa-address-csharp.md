@@ -4,7 +4,7 @@ How to Generate a Kaspa Address in C# (.NET) with NKaspa.
 
 To generate a Kaspa address in C#, install the NKaspa NuGet package and call `Key.Create().GetAddress(Network.Mainnet)`. For an HD wallet, derive `KeyPath.KaspaReceive(0)` (`m/44'/111111'/0'/0/0`) from `new Mnemonic(...).DeriveExtKey()`. Addresses look like `kaspa:qr…` on mainnet and `kaspatest:` on testnet.
 
-This repository is **0.1.11-alpha**. The NuGet index lists **0.1.10-alpha** as the newest published package (`0.1.9-alpha` is also published). The snippets below track the repository. `Key.Create` and `GetAddress` are older than 0.1.10. `Mnemonic.ToPhrase`, `Mnemonic.Parse`, `ParseValidated`, `ExtKey.ExportXprv`, and `GetWif` require 0.1.10-alpha. `KaspaRpcClient` is not used here. It requires 0.1.11-alpha and is covered in [Send a Kaspa transaction in .NET](send-kaspa-transaction-dotnet.md).
+This repository is **0.1.12-alpha**. The NuGet index lists **0.1.10-alpha** as the newest published package (`0.1.9-alpha` is also published). The snippets below track the repository. `Key.Create` and `GetAddress` are older than 0.1.10. `Mnemonic.ToPhrase`, `Mnemonic.Parse`, `ParseValidated`, `ExtKey.ExportXprv`, and `GetWif` require 0.1.10-alpha. `KaspaRpcClient` is not used here. It requires 0.1.11-alpha and is covered in [Send a Kaspa transaction in .NET](send-kaspa-transaction-dotnet.md).
 
 The same methods are compiled by `samples/Tutorials` (`AddressTutorial`). `dotnet run --project samples/Tutorials` runs them offline. Output from that command is pasted below.
 

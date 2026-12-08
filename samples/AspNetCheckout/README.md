@@ -78,4 +78,4 @@ Startup fails with a clear message when the key starts with `kpub` (mainnet), is
 5. Notification callbacks are synchronous `Action<T>`: callbacks only write into a `Channel<object>`; one consumer loop does all async work.
 6. No "confirmations" API: `ConfirmationPolicy` computes `currentScore - UtxoEntry.BlockDaaScore` (virtual DAA score from notifications / `GetServerInfoAsync`, or `GetSinkBlueScoreAsync` when configured).
 
-Using the package instead of the project reference: `dotnet add package NKaspa --version 0.1.11-alpha`.
+Using the package instead of the project reference: `dotnet add package NKaspa --version 0.1.12-alpha`.
