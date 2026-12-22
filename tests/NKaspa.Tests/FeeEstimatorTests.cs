@@ -390,6 +390,21 @@ namespace NKaspa.Tests
                 throw new NotImplementedException();
             }
 
+            public Task<RpcUtxosByAddressesV2Page> GetUtxosByAddressesV2Async(IReadOnlyList<string> addresses, ulong? fromDaaScore = null, ulong? toDaaScore = null, RpcUtxosByAddressesCursor? cursor = null, ulong? limit = null, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<RpcUtxosByCovenantIdsPage> GetUtxosByCovenantIdsAsync(IReadOnlyList<uint256> covenantIds, IReadOnlyList<ScriptPubKey>? scriptPublicKeys = null, ulong? fromDaaScore = null, ulong? toDaaScore = null, RpcUtxosByCovenantIdsCursor? cursor = null, ulong? budget = null, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
+            public Task<IReadOnlyList<RpcOptionalTransaction>> GetTransactionsByAcceptingBlockAsync(RpcAcceptingBlock acceptingBlock, IReadOnlyList<uint256> transactionIds, CancellationToken cancellationToken = default)
+            {
+                throw new NotImplementedException();
+            }
+
             public Task<RpcBlockDagInfo> GetBlockDagInfoAsync(CancellationToken cancellationToken = default)
             {
                 throw new NotImplementedException();

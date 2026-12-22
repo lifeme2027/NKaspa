@@ -166,7 +166,14 @@ namespace NKaspa
         /// Signs one pay-to-pubkey input.
         /// A Schnorr template uses BIP-340. An ECDSA template uses RFC 6979 compact signatures.
         /// The call does not change <see cref="TxIn.SigOpCount"/>.
+        /// An empty <paramref name="auxRand32"/> draws 32 fresh auxiliary bytes. Thirty-two bytes, including zeros, are used as given.
+        /// The transaction id does not include the signature bytes.
         /// </summary>
+        /// <param name="inputIndex">Index of the pay-to-pubkey input.</param>
+        /// <param name="key">Key that spends the input.</param>
+        /// <param name="utxo">Output spent by the input.</param>
+        /// <param name="hashType">Sighash type. The default is <see cref="SigHashType.All"/>.</param>
+        /// <param name="auxRand32">BIP-340 auxiliary randomness. Empty draws 32 random bytes.</param>
         /// <exception cref="System.ArgumentNullException"><paramref name="utxo"/> is null. <paramref name="key"/> is null.</exception>
         /// <exception cref="System.ArgumentOutOfRangeException"><paramref name="inputIndex"/> is outside the allowed range. BLAKE2b digest size must be from 1 to 64 bytes.</exception>
         /// <exception cref="System.ArgumentException">
@@ -183,7 +190,7 @@ namespace NKaspa
         /// not produce a digest.
         /// </exception>
         /// <exception cref="System.ObjectDisposedException">The Key has been disposed.</exception>
-        public void SignInput(int inputIndex, Key key, UtxoEntry utxo, SigHashType hashType = SigHashType.All)
+        public void SignInput(int inputIndex, Key key, UtxoEntry utxo, SigHashType hashType = SigHashType.All, ReadOnlySpan<byte> auxRand32 = default)
         {
             if (key == null)
             {
@@ -211,7 +218,7 @@ namespace NKaspa
             else if (scriptPublicKey.IsPayToPubKey)
             {
                 var hash = GetSignatureHash(inputIndex, utxo, hashType);
-                signatureScript = Script.SignatureScript(key.SignSchnorr(hash.ToBytes()), hashType);
+                signatureScript = Script.SignatureScript(key.SignSchnorr(hash.ToBytes(), auxRand32), hashType);
             }
             else
             {

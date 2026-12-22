@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.1.13-alpha
+
+Script-hash payments for a caller-supplied redeem script. The consensus rules are unchanged.
+
+- `TransactionBuilder.AddScriptSpend` spends a pay-to-script-hash coin. The redeem script's unkeyed BLAKE2b-256 must match the locking script. The script is copied into the signature script unchanged, after the caller's Schnorr pushes. Mass uses that final signature script. `BuildTransaction(sign: true)` runs the script engine. A hash mismatch throws `ArgumentException` before a transaction exists. A failed execution throws `KaspaTransactionBuilderException` with `Reason` `ScriptRejected` and does not return the transaction. `ChangeFoldedIntoFee` stays zero on that failure.
+- `SetScriptSignaturePushes` replaces those pushes after an unsigned build. Sighash excludes the signature script, so a replacement of the same length keeps the transaction id.
+- `SetLockTime` writes the transaction lock time before the fee is chosen. `OP_CHECKLOCKTIMEVERIFY` and `OP_CHECKSEQUENCEVERIFY` still execute the operands the caller put in the redeem script. The builder does not rewrite them. A script-spend sequence defaults to 0, which is not the finalized sequence.
+- `SetPayload` copies caller bytes onto the transaction before the fee is chosen. Payment amounts stay the same. The fee grows with the payload length. An empty array clears it.
+- `SetSchnorrAuxRand` and `Transaction.SignInput(..., auxRand32)` pass 32 BIP-340 auxiliary bytes through to every Schnorr signature the builder makes, including `Sign(PSKT)`. Empty restores random bytes. The transaction id algorithm is unchanged.
+- `Mnemonic(ReadOnlySpan<char>)`, `DeriveSeed(ReadOnlySpan<char>)`, `DeriveExtKey(ReadOnlySpan<char>)`, and `KeyPath(ReadOnlySpan<char>)` accept a caller-owned buffer. The method clears its own copy. The caller's buffer is left for the caller to clear. Wordlist strings still cannot be wiped.
+- A 0.12 KAS (12,000,000 sompi) payment to a script-hash address builds under the post-Toccata mass policy and verifies. A 0.01 KAS payment is rejected with `MassExceeded` and produces no transaction.
+- `GetUtxosByAddressesAsync` is unchanged. A script address and an ordinary address use that one method, and each returned `scriptPublicKey` is the UTXO entry's own locking script.
+- `IKaspaRpcClient`, `KaspaRpcConnection`, `KaspaWrpcJsonClient`, and `KaspaWrpcBorshClient` add the three `rusty-kaspa v2.3.0` wRPC methods:
+  - `GetUtxosByAddressesV2Async` (`getUtxosByAddressesV2`, Borsh op 154): paginated address UTXO queries with optional inclusive DAA-score range (`fromDaaScore` / `toDaaScore`), continuation `RpcUtxosByAddressesCursor`, and page `limit`.
+  - `GetUtxosByCovenantIdsAsync` (`getUtxosByCovenantIds`, Borsh op 155): paginated covenant-id UTXO queries with optional `scriptPublicKeys` filter, inclusive DAA-score range, continuation `RpcUtxosByCovenantIdsCursor`, and DB-operation `budget`.
+  - `GetTransactionsByAcceptingBlockAsync` (`getTransactionsByAcceptingBlock`, Borsh op 156): queries accepted transactions with populated input UTXOs by `RpcAcceptingBlock.FromHash(hash)` or `RpcAcceptingBlock.FromDaaScore(score)`, returning `RpcOptionalTransaction` records (including Borsh v2 `computeBudget`, `covenantId`, and output `CovenantBinding`).
+
 ## 0.1.12-alpha
 
 - `UtxoEntry.GetDaaDepth(virtualDaaScore)` and `Coin.GetDaaDepth(virtualDaaScore)` return `virtualDaaScore - BlockDaaScore`, clamped at 0, with no "+1". An entry accepted at the current virtual DAA score has depth 0. This is not a Bitcoin confirmation count. Blue score is a different scale. The required depth is a business decision, not a protocol constant.

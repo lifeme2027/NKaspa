@@ -70,6 +70,72 @@ namespace NKaspa.RPC
         }
 
         /// <inheritdoc />
+        public Task<RpcUtxosByAddressesV2Page> GetUtxosByAddressesV2Async(
+            IReadOnlyList<string> addresses,
+            ulong? fromDaaScore = null,
+            ulong? toDaaScore = null,
+            RpcUtxosByAddressesCursor? cursor = null,
+            ulong? limit = null,
+            CancellationToken cancellationToken = default)
+        {
+            if (addresses == null)
+            {
+                throw new ArgumentNullException(nameof(addresses));
+            }
+
+            return CallAsync(
+                KaspaBorshCodec.OpGetUtxosByAddressesV2,
+                KaspaBorshCodec.UtxosByAddressesV2Payload(addresses, fromDaaScore, toDaaScore, cursor, limit),
+                KaspaBorshCodec.ReadUtxosByAddressesV2,
+                cancellationToken);
+        }
+
+        /// <inheritdoc />
+        public Task<RpcUtxosByCovenantIdsPage> GetUtxosByCovenantIdsAsync(
+            IReadOnlyList<uint256> covenantIds,
+            IReadOnlyList<ScriptPubKey>? scriptPublicKeys = null,
+            ulong? fromDaaScore = null,
+            ulong? toDaaScore = null,
+            RpcUtxosByCovenantIdsCursor? cursor = null,
+            ulong? budget = null,
+            CancellationToken cancellationToken = default)
+        {
+            if (covenantIds == null)
+            {
+                throw new ArgumentNullException(nameof(covenantIds));
+            }
+
+            return CallAsync(
+                KaspaBorshCodec.OpGetUtxosByCovenantIds,
+                KaspaBorshCodec.UtxosByCovenantIdsPayload(covenantIds, scriptPublicKeys, fromDaaScore, toDaaScore, cursor, budget),
+                KaspaBorshCodec.ReadUtxosByCovenantIds,
+                cancellationToken);
+        }
+
+        /// <inheritdoc />
+        public Task<IReadOnlyList<RpcOptionalTransaction>> GetTransactionsByAcceptingBlockAsync(
+            RpcAcceptingBlock acceptingBlock,
+            IReadOnlyList<uint256> transactionIds,
+            CancellationToken cancellationToken = default)
+        {
+            if (acceptingBlock == null)
+            {
+                throw new ArgumentNullException(nameof(acceptingBlock));
+            }
+
+            if (transactionIds == null)
+            {
+                throw new ArgumentNullException(nameof(transactionIds));
+            }
+
+            return CallAsync(
+                KaspaBorshCodec.OpGetTransactionsByAcceptingBlock,
+                KaspaBorshCodec.TransactionsByAcceptingBlockPayload(acceptingBlock, transactionIds),
+                KaspaBorshCodec.ReadTransactionsByAcceptingBlock,
+                cancellationToken);
+        }
+
+        /// <inheritdoc />
         public Task<Money> GetBalanceByAddressAsync(string address, CancellationToken cancellationToken = default)
         {
             if (address == null)

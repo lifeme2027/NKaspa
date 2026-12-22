@@ -255,6 +255,16 @@ namespace NKaspa.Tests
             }
         }
 
+        [Fact]
+        public void Span_path_matches_the_string_path()
+        {
+            var chars = "m/44'/111111'/0'/0/0".ToCharArray();
+            var fromSpan = new KeyPath(chars.AsSpan());
+            var fromString = new KeyPath(new string(chars));
+            Assert.Equal(fromString.ToString(), fromSpan.ToString());
+            Array.Clear(chars, 0, chars.Length);
+        }
+
         private static byte[] Bytes(string text)
         {
             return System.Text.Encoding.ASCII.GetBytes(text);

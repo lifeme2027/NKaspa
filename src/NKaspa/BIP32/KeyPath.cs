@@ -29,6 +29,31 @@ namespace NKaspa
                 throw new ArgumentNullException(nameof(path));
             }
 
+            _indexes = Parse(path);
+        }
+
+        /// <summary>
+        /// Parses a path from a caller-owned buffer.
+        /// The copy made for parsing is cleared before this method returns. The caller's buffer is left unchanged.
+        /// </summary>
+        /// <exception cref="System.ArgumentOutOfRangeException">Hardened index must be below 2^31.</exception>
+        /// <exception cref="System.FormatException">Key path is empty. Key path index is not a number. Key path contains an empty index.</exception>
+        public KeyPath(ReadOnlySpan<char> path)
+        {
+            var copy = new char[path.Length];
+            path.CopyTo(copy);
+            try
+            {
+                _indexes = Parse(new string(copy));
+            }
+            finally
+            {
+                Array.Clear(copy, 0, copy.Length);
+            }
+        }
+
+        private static uint[] Parse(string path)
+        {
             var text = path.Trim();
             if (text.Length == 0)
             {
@@ -48,7 +73,7 @@ namespace NKaspa
                 indexes.Add(ParseIndex(parts[i]));
             }
 
-            _indexes = indexes.ToArray();
+            return indexes.ToArray();
         }
 
         /// <summary>Copies child indexes. Each value may already include the hardened bit.</summary>
