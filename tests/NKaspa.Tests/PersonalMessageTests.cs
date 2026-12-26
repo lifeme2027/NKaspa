@@ -32,6 +32,27 @@ namespace NKaspa.Tests
         }
 
         [Fact]
+        public void No_aux_rand_matches_test_case_0()
+        {
+            // rust-secp256k1 0.29 sign_schnorr_no_aux_rand passes a null auxiliary pointer.
+            // secp256k1 defines that null pointer as TaggedHash("BIP0340/aux", 32 zero bytes),
+            // which is the auxiliary value of rusty-kaspa test case 0.
+            using var key = Key.Parse(SecretA);
+            var first = PersonalMessage.SignMessage(key, "Hello Kaspa!", noAuxRand: true);
+            var second = PersonalMessage.SignMessage(key, "Hello Kaspa!", noAuxRand: true);
+            Assert.Equal(first, second);
+            Assert.Equal(
+                "40B9BB2BE0AE02607279EDA64015A8D86E3763279170340B8243F7CE5344D77AFF1191598BAF2FD26149CAC3B4B12C2C433261C00834DB6098CB172AA48EF522",
+                first.ToString(),
+                ignoreCase: true);
+            Assert.True(PersonalMessage.VerifyMessage(key.PubKey, "Hello Kaspa!", first));
+            Assert.Equal(128, first.ToString().Length);
+            var random = PersonalMessage.SignMessage(key, "Hello Kaspa!", noAuxRand: false);
+            Assert.NotEqual(first.ToString(), random.ToString());
+            Assert.True(PersonalMessage.VerifyMessage(key.PubKey, "Hello Kaspa!", random));
+        }
+
+        [Fact]
         public void Address_verification_requires_the_schnorr_payload()
         {
             var aux = new byte[32];

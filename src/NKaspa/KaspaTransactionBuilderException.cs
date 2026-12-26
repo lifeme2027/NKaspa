@@ -46,6 +46,12 @@ namespace NKaspa
 
         /// <summary>None of <see cref="TransactionBuilder.SendFees"/>, <see cref="TransactionBuilder.SendEstimatedFees"/>, or <see cref="TransactionBuilder.SendMinimumRelayFee"/> was set.</summary>
         FeeModeMissing,
+
+        /// <summary>
+        /// A script-hash input failed the script engine. <see cref="KaspaTransactionBuilderException.InputIndex"/> is set.
+        /// The builder does not return that transaction.
+        /// </summary>
+        ScriptRejected,
     }
 
 
@@ -66,6 +72,7 @@ namespace NKaspa
     /// <item><description><see cref="KaspaTransactionBuilderReason.UnknownInput"/> sets <see cref="Outpoint"/>.</description></item>
     /// <item><description><see cref="KaspaTransactionBuilderReason.ChangeScriptMissing"/> sets <see cref="Change"/> (sompi).</description></item>
     /// <item><description><see cref="KaspaTransactionBuilderReason.NoOutputs"/>, <see cref="KaspaTransactionBuilderReason.FeeEstimateDidNotConverge"/>, <see cref="KaspaTransactionBuilderReason.ConflictingFeeModes"/>, and <see cref="KaspaTransactionBuilderReason.FeeModeMissing"/> set no extra property.</description></item>
+    /// <item><description><see cref="KaspaTransactionBuilderReason.ScriptRejected"/> sets <see cref="InputIndex"/>. The transaction is not returned, and change is not folded into the fee.</description></item>
     /// </list>
     /// The builder does not reject an immature coinbase. <see cref="ConsensusParams.IsCoinbaseMature(UtxoEntry, ulong, Network)"/> is that check.
     /// <see cref="ArgumentNullException"/> and <see cref="ArgumentOutOfRangeException"/> still report a bad argument.
@@ -159,7 +166,7 @@ namespace NKaspa
         /// <summary>Outpoint the check named. Set for <see cref="KaspaTransactionBuilderReason.MustSpendUnknown"/> and <see cref="KaspaTransactionBuilderReason.UnknownInput"/>.</summary>
         public OutPoint? Outpoint { get; }
 
-        /// <summary>Index of the input that no key can sign. Set for <see cref="KaspaTransactionBuilderReason.NoMatchingKey"/>.</summary>
+        /// <summary>Index of the input that no key can sign, or whose script failed. Set for <see cref="KaspaTransactionBuilderReason.NoMatchingKey"/> and <see cref="KaspaTransactionBuilderReason.ScriptRejected"/>.</summary>
         public int? InputIndex { get; }
 
         /// <summary>Creates <see cref="KaspaTransactionBuilderReason.InsufficientFunds"/>. The message is <c>Not enough funds.</c></summary>
@@ -277,6 +284,18 @@ namespace NKaspa
         public static KaspaTransactionBuilderException FeeModeMissing()
         {
             return new KaspaTransactionBuilderException(KaspaTransactionBuilderReason.FeeModeMissing, "Set SendFees, SendEstimatedFees, or SendMinimumRelayFee.");
+        }
+
+        /// <summary>
+        /// Creates <see cref="KaspaTransactionBuilderReason.ScriptRejected"/>.
+        /// The message says verification failed before broadcast.
+        /// </summary>
+        public static KaspaTransactionBuilderException ScriptRejected(int inputIndex)
+        {
+            return new KaspaTransactionBuilderException(
+                KaspaTransactionBuilderReason.ScriptRejected,
+                "Script verification failed before broadcast.",
+                inputIndex: inputIndex);
         }
     }
 }

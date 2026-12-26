@@ -32,7 +32,9 @@ namespace NKaspa
         /// BIP-340 signature of <see cref="Hash"/>.
         /// An empty <paramref name="auxRand32"/> draws 32 fresh auxiliary bytes.
         /// Pass 32 explicit bytes, including zeros, for a deterministic signature.
-        /// Thirty-two zero bytes are the auxiliary value in rusty-kaspa test case 0. They are not <c>no_aux_rand</c>.
+        /// Thirty-two zero bytes are rusty-kaspa test case 0. They are also
+        /// <c>no_aux_rand</c>: rust-secp256k1 0.29 passes a null pointer, and that
+        /// secp256k1 nonce function defines the null pointer as the tagged hash of 32 zero bytes.
         /// </summary>
         /// <exception cref="System.ArgumentNullException"><paramref name="key"/> is null. <paramref name="message"/> is null.</exception>
         /// <exception cref="System.ArgumentException">BIP-340 auxiliary randomness must be empty or 32 bytes. Schnorr message must be 32 bytes. Schnorr signature must be 64 bytes.</exception>
@@ -46,6 +48,35 @@ namespace NKaspa
             }
 
             return key.SignSchnorr(Hash(message), auxRand32);
+        }
+
+        /// <summary>
+        /// BIP-340 signature of <see cref="Hash"/>.
+        /// <paramref name="noAuxRand"/> true is rusty-kaspa <c>sign_message</c> with <c>no_aux_rand</c>.
+        /// That path signs with 32 zero auxiliary bytes. False draws fresh auxiliary bytes, the same as the span overload with an empty span.
+        /// </summary>
+        /// <exception cref="System.ArgumentNullException"><paramref name="key"/> is null. <paramref name="message"/> is null.</exception>
+        /// <exception cref="System.ArgumentException">Schnorr message must be 32 bytes. Schnorr signature must be 64 bytes.</exception>
+        /// <exception cref="System.InvalidOperationException">Stored private key is no longer valid.</exception>
+        /// <exception cref="System.ObjectDisposedException">The Key has been disposed.</exception>
+        public static SchnorrSignature SignMessage(Key key, string message, bool noAuxRand)
+        {
+            if (key == null)
+            {
+                throw new ArgumentNullException(nameof(key));
+            }
+
+            if (message == null)
+            {
+                throw new ArgumentNullException(nameof(message));
+            }
+
+            if (!noAuxRand)
+            {
+                return SignMessage(key, message);
+            }
+
+            return SignMessage(key, message, new byte[32]);
         }
 
         /// <summary>True when <paramref name="signature"/> is a BIP-340 signature of <see cref="Hash"/> by <paramref name="publicKey"/>.</summary>

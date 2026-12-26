@@ -26,7 +26,7 @@ namespace NKaspa
     /// <see cref="ParseValidated"/> and <see cref="Parse"/> throw when the checksum is wrong.
     /// The string constructor still returns an object with <see cref="IsValidChecksum"/> false, matching NBitcoin,
     /// unless <c>requireValidChecksum</c> is true.
-    /// <see cref="DeriveSeed"/> and <see cref="DeriveExtKey"/> throw on a bad checksum unless
+    /// <see cref="DeriveSeed(string, bool)"/> and <see cref="DeriveExtKey(string, bool)"/> throw on a bad checksum unless
     /// <c>allowInvalidChecksum</c> is true.
     /// System.Text.Json refuses this type unless the caller opts in through <c>NKaspaJsonSerializer</c>
     /// with <c>allowPrivateKeys: true</c>.
@@ -45,7 +45,7 @@ namespace NKaspa
         /// <summary>
         /// Parses a mnemonic. The default wordlist is English.
         /// A bad checksum is kept when <paramref name="requireValidChecksum"/> is false.
-        /// <see cref="IsValidChecksum"/> reports it. <see cref="DeriveSeed"/> still refuses it.
+        /// <see cref="IsValidChecksum"/> reports it. <see cref="DeriveSeed(string, bool)"/> still refuses it.
         /// </summary>
         /// <exception cref="System.ArgumentNullException"><paramref name="mnemonic"/> is null.</exception>
         /// <exception cref="System.FormatException">
@@ -169,7 +169,7 @@ namespace NKaspa
         }
 
         /// <summary>
-        /// Master extended key from <see cref="DeriveSeed"/>.
+        /// Master extended key from <see cref="DeriveSeed(string, bool)"/>.
         /// A bad checksum throws unless <paramref name="allowInvalidChecksum"/> is true.
         /// </summary>
         /// <exception cref="System.ArgumentException">BIP32 seed must be between 16 and 64 bytes. Private key is zero or not in the secp256k1 range. Private key must be 32 bytes.</exception>
@@ -187,6 +187,67 @@ namespace NKaspa
             finally
             {
                 CryptographicOperations.ZeroMemory(seed);
+            }
+        }
+
+        /// <summary>
+        /// Parses <paramref name="mnemonic"/> from a caller-owned buffer.
+        /// The copy made for parsing is cleared before this method returns. The caller's buffer is left unchanged, so the caller can clear it.
+        /// The stored sentence still uses the shared wordlist strings. Those strings cannot be wiped.
+        /// </summary>
+        /// <exception cref="System.FormatException">
+        /// BIP39 checksum does not match. Word count should be 12, 15, 18, 21, or 24. Unknown BIP39 word.
+        /// </exception>
+        public Mnemonic(ReadOnlySpan<char> mnemonic, Wordlist? wordlist = null, bool requireValidChecksum = false)
+            : this(CopySpan(mnemonic), wordlist, requireValidChecksum)
+        {
+        }
+
+        /// <summary>
+        /// 64-byte BIP39 seed from a caller-owned passphrase buffer.
+        /// The copy made for the KDF is cleared before this method returns. The caller's buffer is left unchanged.
+        /// An empty span is an empty passphrase.
+        /// </summary>
+        /// <exception cref="System.InvalidOperationException">BIP39 checksum does not match. Pass allowInvalidChecksum: true to derive a seed anyway.</exception>
+        public byte[] DeriveSeed(ReadOnlySpan<char> passphrase, bool allowInvalidChecksum = false)
+        {
+            var copy = CopySpan(passphrase);
+            return DeriveSeed(copy, allowInvalidChecksum);
+        }
+
+        /// <summary>
+        /// Master extended key from <see cref="DeriveSeed(ReadOnlySpan{char}, bool)"/>.
+        /// The passphrase copy is cleared. A bad checksum throws unless <paramref name="allowInvalidChecksum"/> is true.
+        /// </summary>
+        /// <exception cref="System.ArgumentException">BIP32 seed must be between 16 and 64 bytes. Private key is zero or not in the secp256k1 range. Private key must be 32 bytes.</exception>
+        /// <exception cref="System.InvalidOperationException">
+        /// BIP39 checksum does not match. Pass allowInvalidChecksum: true to derive a seed anyway. BIP32 master
+        /// key is invalid.
+        /// </exception>
+        public ExtKey DeriveExtKey(ReadOnlySpan<char> passphrase, bool allowInvalidChecksum = false)
+        {
+            var seed = DeriveSeed(passphrase, allowInvalidChecksum);
+            try
+            {
+                return ExtKey.CreateFromSeed(seed);
+            }
+            finally
+            {
+                CryptographicOperations.ZeroMemory(seed);
+            }
+        }
+
+        private static string CopySpan(ReadOnlySpan<char> text)
+        {
+            var copy = new char[text.Length];
+            text.CopyTo(copy);
+            try
+            {
+                return new string(copy);
+            }
+            finally
+            {
+                Array.Clear(copy, 0, copy.Length);
             }
         }
 

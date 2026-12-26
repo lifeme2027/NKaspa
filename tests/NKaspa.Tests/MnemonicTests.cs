@@ -189,5 +189,25 @@ namespace NKaspa.Tests
                 Encoders.Hex.EncodeData(mnemonic.DeriveSeed(composed)),
                 Encoders.Hex.EncodeData(mnemonic.DeriveSeed(composed + "\u200b")));
         }
+
+        [Fact]
+        public void Span_inputs_match_the_string_overloads_and_can_be_cleared_by_the_caller()
+        {
+            var phrase = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about".ToCharArray();
+            var fromSpan = new Mnemonic(phrase.AsSpan());
+            var fromString = new Mnemonic(new string(phrase));
+            Assert.Equal(fromString.ToPhrase(), fromSpan.ToPhrase());
+            Array.Clear(phrase, 0, phrase.Length);
+
+            var passphrase = "TREZOR".ToCharArray();
+            var spanSeed = fromString.DeriveSeed(passphrase.AsSpan());
+            using var spanKey = fromString.DeriveExtKey(passphrase.AsSpan());
+            using var stringKey = fromString.DeriveExtKey("TREZOR");
+            Assert.Equal(Encoders.Hex.EncodeData(fromString.DeriveSeed("TREZOR")), Encoders.Hex.EncodeData(spanSeed));
+            Assert.Equal(stringKey.ExportXprv(), spanKey.ExportXprv());
+
+            Array.Clear(passphrase, 0, passphrase.Length);
+            Assert.Equal(new string('\0', 6), new string(passphrase));
+        }
     }
 }

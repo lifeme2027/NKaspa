@@ -7,7 +7,8 @@ namespace NKaspa
     /// <summary>
     /// Builds and signs a native Kaspa payment.
     /// Kaspa counterpart of NBitcoin.TransactionBuilder, reduced to one native payment.
-    /// Inputs are Schnorr or ECDSA pay-to-pubkey. Each selected coin is its own input and gets its own signature script.
+    /// Inputs are Schnorr or ECDSA pay-to-pubkey, or a pay-to-script-hash coin registered with <see cref="AddScriptSpend"/>.
+    /// Each selected coin is its own input and gets its own signature script.
     /// <see cref="DefaultCoinSelector"/> spends one coin when that coin covers the payment, the fee, and the minimum change.
     /// <see cref="MustSpend(Coin[])"/> and <see cref="SpendAllCoins"/> force every named coin into the transaction.
     /// Change below <see cref="MinimumChange"/> is added to the fee.
@@ -21,6 +22,10 @@ namespace NKaspa
     /// The fee mass must stay within <see cref="MaximumMass"/> and within <see cref="MassLimits"/>.
     /// Version 0 is the default. <see cref="SetVersion"/>(1) builds a Toccata payment and signs it with the version-1 sighash.
     /// <see cref="BuildPSKT"/> wraps the same unsigned payment. <see cref="Sign(NKaspa.PSKT.PSKT)"/> adds partial signatures for the builder keys.
+    /// <see cref="AddScriptSpend"/> checks the redeem-script hash, keeps the redeem script byte for byte, and sizes the fee from the final signature script.
+    /// <see cref="BuildTransaction"/> with <c>sign: true</c> runs that script and throws <see cref="KaspaTransactionBuilderReason.ScriptRejected"/> without returning a transaction when it fails.
+    /// <see cref="SetPayload"/> and <see cref="SetLockTime"/> are written before the fee is chosen. Payload bytes do not change a payment amount.
+    /// <see cref="SetSchnorrAuxRand"/> makes pay-to-pubkey Schnorr signatures repeatable. The transaction id does not include signature bytes.
     /// </summary>
     public sealed class TransactionBuilder
     {
@@ -37,9 +42,13 @@ namespace NKaspa
         private readonly List<TxOut> _sends = new List<TxOut>();
         private readonly List<OutPoint> _mustSpend = new List<OutPoint>();
         private readonly Dictionary<OutPoint, ushort> _budgets = new Dictionary<OutPoint, ushort>();
+        private readonly Dictionary<OutPoint, ScriptSpendPlan> _scriptSpends = new Dictionary<OutPoint, ScriptSpendPlan>();
         private ScriptPubKey? _change;
         private ushort _version;
         private bool _spendAll;
+        private byte[] _payload = Array.Empty<byte>();
+        private ulong _lockTime;
+        private byte[]? _schnorrAuxRand;
 
         /// <summary>
         /// Change below this amount is added to the fee instead of creating an output.
@@ -379,6 +388,118 @@ namespace NKaspa
             return this;
         }
 
+        /// <summary>
+        /// Sets the transaction payload. The bytes are copied.
+        /// An empty array clears the payload. The payment amounts are unchanged.
+        /// The fee includes the payload length, so set this before <see cref="BuildTransaction"/>.
+        /// </summary>
+        /// <exception cref="System.ArgumentNullException"><paramref name="payload"/> is null.</exception>
+        public TransactionBuilder SetPayload(byte[] payload)
+        {
+            if (payload == null)
+            {
+                throw new ArgumentNullException(nameof(payload));
+            }
+
+            _payload = (byte[])payload.Clone();
+            return this;
+        }
+
+        /// <summary>
+        /// Sets the transaction lock time. <see cref="OpcodeType.OP_CHECKLOCKTIMEVERIFY"/> compares the redeem script's operand with this value.
+        /// The builder does not read or rewrite that operand. Sequence stays whatever <see cref="AddScriptSpend"/> stored, which defaults to 0.
+        /// </summary>
+        public TransactionBuilder SetLockTime(ulong lockTime)
+        {
+            _lockTime = lockTime;
+            return this;
+        }
+
+        /// <summary>
+        /// Fixes BIP-340 auxiliary randomness for every Schnorr signature this builder creates.
+        /// An empty span restores random auxiliary bytes. Thirty-two bytes, including zeros, are used as given.
+        /// The transaction id does not include signature bytes, so a different value changes the signature and not the id.
+        /// </summary>
+        /// <exception cref="System.ArgumentException">BIP-340 auxiliary randomness must be empty or 32 bytes.</exception>
+        public TransactionBuilder SetSchnorrAuxRand(ReadOnlySpan<byte> auxRand32)
+        {
+            if (auxRand32.IsEmpty)
+            {
+                _schnorrAuxRand = null;
+                return this;
+            }
+
+            if (auxRand32.Length != 32)
+            {
+                throw new ArgumentException("BIP-340 auxiliary randomness must be empty or 32 bytes.", nameof(auxRand32));
+            }
+
+            _schnorrAuxRand = auxRand32.ToArray();
+            return this;
+        }
+
+        /// <summary>
+        /// Spends a pay-to-script-hash coin. The coin is added and marked must-spend.
+        /// <paramref name="redeemScript"/> is stored unchanged. Its unkeyed BLAKE2b-256 must equal the hash in the locking script.
+        /// <paramref name="signaturePushes"/> is written in front of that redeem script. Its length is the length used for mass.
+        /// Pass pushes of the final length, including a zero signature of that length, so the sighash stays valid when the real signature replaces them.
+        /// <paramref name="sequence"/> is written on the input. The default 0 is not the finalized sequence, so a lock-time check can pass.
+        /// <paramref name="sigOpCount"/> is the version-0 sigop count. Version 1 uses <see cref="SetComputeBudget(OutPoint, ushort)"/> instead.
+        /// The builder does not interpret the redeem script.
+        /// </summary>
+        /// <exception cref="System.ArgumentNullException"><paramref name="coin"/> is null. <paramref name="redeemScript"/> is null. <paramref name="signaturePushes"/> is null.</exception>
+        /// <exception cref="System.ArgumentException">Redeem script hash does not match the locking script.</exception>
+        public TransactionBuilder AddScriptSpend(Coin coin, Script redeemScript, Script signaturePushes, ulong sequence = 0, byte sigOpCount = 1)
+        {
+            if (coin == null)
+            {
+                throw new ArgumentNullException(nameof(coin));
+            }
+
+            if (redeemScript == null)
+            {
+                throw new ArgumentNullException(nameof(redeemScript));
+            }
+
+            if (signaturePushes == null)
+            {
+                throw new ArgumentNullException(nameof(signaturePushes));
+            }
+
+            EnsureRedeemMatches(coin, redeemScript);
+            AddCoins(coin);
+            MustSpend(coin.Outpoint);
+            _scriptSpends[coin.Outpoint] = new ScriptSpendPlan(redeemScript, signaturePushes, sequence, sigOpCount);
+            return this;
+        }
+
+        /// <summary>
+        /// Replaces the Schnorr pushes of a script spend registered with <see cref="AddScriptSpend"/>.
+        /// The redeem script is left as it was. A different length changes the fee and the sighash.
+        /// </summary>
+        /// <exception cref="System.ArgumentNullException"><paramref name="outpoint"/> is null. <paramref name="signaturePushes"/> is null.</exception>
+        /// <exception cref="System.ArgumentException">No script spend is registered for this outpoint.</exception>
+        public TransactionBuilder SetScriptSignaturePushes(OutPoint outpoint, Script signaturePushes)
+        {
+            if (outpoint == null)
+            {
+                throw new ArgumentNullException(nameof(outpoint));
+            }
+
+            if (signaturePushes == null)
+            {
+                throw new ArgumentNullException(nameof(signaturePushes));
+            }
+
+            if (!_scriptSpends.TryGetValue(outpoint, out var plan))
+            {
+                throw new ArgumentException("No script spend is registered for this outpoint.", nameof(outpoint));
+            }
+
+            plan.SignaturePushes = signaturePushes;
+            return this;
+        }
+
         /// <summary>Pays an exact fee. Cannot be combined with <see cref="SendEstimatedFees"/> or <see cref="SendMinimumRelayFee"/>.</summary>
         public TransactionBuilder SendFees(Money fee)
         {
@@ -553,7 +674,10 @@ namespace NKaspa
                 for (var i = 0; i < transaction.Inputs.Count; i++)
                 {
                     transaction.Inputs[i].SignatureScript = Script.Empty;
-                    transaction.Inputs[i].SigOpCount = 0;
+                    if (!_scriptSpends.ContainsKey(transaction.Inputs[i].PreviousOutpoint))
+                    {
+                        transaction.Inputs[i].SigOpCount = 0;
+                    }
                 }
             }
 
@@ -611,7 +735,17 @@ namespace NKaspa
         public NKaspa.PSKT.PSKT BuildPSKT()
         {
             var transaction = BuildTransaction(false);
-            var pskt = NKaspa.PSKT.PSKT.Create().Constructor().SetTransactionVersion(Version);
+            var created = NKaspa.PSKT.PSKT.Create();
+            if (_lockTime != 0)
+            {
+                created.FallbackLockTime(_lockTime);
+            }
+
+            var pskt = created.Constructor().SetTransactionVersion(Version);
+            if (_payload.Length > 0)
+            {
+                pskt.SetPayload(_payload);
+            }
             for (var i = 0; i < transaction.Inputs.Count; i++)
             {
                 var coin = FindCoin(transaction.Inputs[i].PreviousOutpoint);
@@ -625,7 +759,10 @@ namespace NKaspa
                     Utxo = coin.Utxo,
                     Sequence = transaction.Inputs[i].Sequence,
                     SighashType = SigHashType.All,
-                    SigOpCount = Version == 0 ? (byte)1 : transaction.Inputs[i].SigOpCount,
+                    SigOpCount = Version == 0 && !_scriptSpends.ContainsKey(coin.Outpoint)
+                        ? (byte)1
+                        : transaction.Inputs[i].SigOpCount,
+                    RedeemScript = _scriptSpends.TryGetValue(coin.Outpoint, out var plan) ? plan.RedeemScript : null,
                 };
                 if (Version >= 1)
                 {
@@ -678,7 +815,7 @@ namespace NKaspa
             var signed = pskt.Signer();
             for (var i = 0; i < _keys.Count; i++)
             {
-                signed.Sign(_keys[i]);
+                signed.Sign(_keys[i], _schnorrAuxRand);
             }
 
             return signed;
@@ -1147,13 +1284,23 @@ namespace NKaspa
             for (var i = 0; i < selected.Count; i++)
             {
                 var placeholder = new Script(PlaceholderSignature.ToBytes());
+                ulong sequence = 0;
+                byte sigOpCount = 1;
+                if (_scriptSpends.TryGetValue(selected[i].Outpoint, out var plan))
+                {
+                    EnsureRedeemMatches(selected[i], plan.RedeemScript);
+                    placeholder = Script.PayToScriptHashSignature(plan.RedeemScript, plan.SignaturePushes);
+                    sequence = plan.Sequence;
+                    sigOpCount = plan.SigOpCount;
+                }
+
                 if (Version == 0)
                 {
-                    inputs[i] = new TxIn(selected[i].Outpoint, placeholder, 0, 1);
+                    inputs[i] = new TxIn(selected[i].Outpoint, placeholder, sequence, sigOpCount);
                 }
                 else
                 {
-                    inputs[i] = TxIn.WithComputeBudget(selected[i].Outpoint, placeholder, 0, BudgetFor(selected[i].Outpoint));
+                    inputs[i] = TxIn.WithComputeBudget(selected[i].Outpoint, placeholder, sequence, BudgetFor(selected[i].Outpoint));
                 }
             }
 
@@ -1164,7 +1311,7 @@ namespace NKaspa
                 outputs.Add(new TxOut(new Money(change), _change!));
             }
 
-            return new Transaction(Version, inputs, outputs, 0, SubnetworkId.Native, 0, Array.Empty<byte>());
+            return new Transaction(Version, inputs, outputs, _lockTime, SubnetworkId.Native, 0, _payload);
         }
 
         private bool TryGetChange(Transaction transaction, out ulong change)
@@ -1301,8 +1448,27 @@ namespace NKaspa
 
         private void Sign(Transaction transaction, List<Coin> selected)
         {
+            var aux = _schnorrAuxRand == null ? ReadOnlySpan<byte>.Empty : _schnorrAuxRand;
             for (var i = 0; i < selected.Count; i++)
             {
+                if (_scriptSpends.TryGetValue(selected[i].Outpoint, out var plan))
+                {
+                    EnsureRedeemMatches(selected[i], plan.RedeemScript);
+                    if (transaction.Version == 0)
+                    {
+                        transaction.Inputs[i].SigOpCount = plan.SigOpCount;
+                    }
+
+                    transaction.Inputs[i].Sequence = plan.Sequence;
+                    transaction.Inputs[i].SignatureScript = Script.PayToScriptHashSignature(plan.RedeemScript, plan.SignaturePushes);
+                    if (!transaction.VerifyInput(i, selected[i].Utxo))
+                    {
+                        throw KaspaTransactionBuilderException.ScriptRejected(i);
+                    }
+
+                    continue;
+                }
+
                 var key = FindKey(selected[i].ScriptPubKey);
                 if (key == null)
                 {
@@ -1314,7 +1480,16 @@ namespace NKaspa
                     transaction.Inputs[i].SigOpCount = 1;
                 }
 
-                transaction.SignInput(i, key, selected[i].Utxo, SigHashType.All);
+                transaction.SignInput(i, key, selected[i].Utxo, SigHashType.All, aux);
+            }
+        }
+
+        private static void EnsureRedeemMatches(Coin coin, Script redeemScript)
+        {
+            if (!coin.ScriptPubKey.ToScript().TryGetPayToScriptHash(out var lockingHash)
+                || !lockingHash.Equals(redeemScript.GetScriptHash()))
+            {
+                throw new ArgumentException("Redeem script hash does not match the locking script.", nameof(redeemScript));
             }
         }
 
@@ -1445,6 +1620,25 @@ namespace NKaspa
             Explicit,
             Rate,
             MinimumRelay,
+        }
+
+        private sealed class ScriptSpendPlan
+        {
+            public ScriptSpendPlan(Script redeemScript, Script signaturePushes, ulong sequence, byte sigOpCount)
+            {
+                RedeemScript = redeemScript;
+                SignaturePushes = signaturePushes;
+                Sequence = sequence;
+                SigOpCount = sigOpCount;
+            }
+
+            public Script RedeemScript { get; }
+
+            public Script SignaturePushes { get; set; }
+
+            public ulong Sequence { get; }
+
+            public byte SigOpCount { get; }
         }
     }
 }
