@@ -109,6 +109,54 @@ namespace NKaspa.RPC
         /// <exception cref="NKaspa.RPC.KaspaRpcException">RPC response has no params. RPC response id does not match the request. RPC error.</exception>
         Task<IReadOnlyList<RpcUtxo>> GetUtxosByAddressesAsync(IReadOnlyList<string> addresses, CancellationToken cancellationToken = default);
 
+        /// <summary>
+        /// <c>getUtxosByAddressesV2</c> (rusty-kaspa v2.3.0, Borsh op 154).
+        /// Returns one paginated slice of UTXOs for <paramref name="addresses"/>, optionally filtered by an inclusive DAA-score range.
+        /// Pass <see cref="RpcUtxosByAddressesV2Page.NextCursor"/> unchanged to fetch subsequent pages.
+        /// </summary>
+        /// <exception cref="System.ArgumentNullException"><paramref name="addresses"/> is null.</exception>
+        /// <exception cref="System.FormatException">A response field or address could not be parsed.</exception>
+        /// <exception cref="System.InvalidOperationException">WebSocket is not connected. Call ConnectAsync first.</exception>
+        /// <exception cref="NKaspa.RPC.KaspaRpcException">RPC error.</exception>
+        Task<RpcUtxosByAddressesV2Page> GetUtxosByAddressesV2Async(
+            IReadOnlyList<string> addresses,
+            ulong? fromDaaScore = null,
+            ulong? toDaaScore = null,
+            RpcUtxosByAddressesCursor? cursor = null,
+            ulong? limit = null,
+            CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// <c>getUtxosByCovenantIds</c> (rusty-kaspa v2.3.0, Borsh op 155).
+        /// Returns one paginated slice of UTXOs for <paramref name="covenantIds"/>, optionally filtered by script public keys and an inclusive DAA-score range.
+        /// Pass <see cref="RpcUtxosByCovenantIdsPage.NextCursor"/> unchanged to fetch subsequent pages.
+        /// </summary>
+        /// <exception cref="System.ArgumentNullException"><paramref name="covenantIds"/> is null.</exception>
+        /// <exception cref="System.FormatException">A response field could not be parsed.</exception>
+        /// <exception cref="System.InvalidOperationException">WebSocket is not connected. Call ConnectAsync first.</exception>
+        /// <exception cref="NKaspa.RPC.KaspaRpcException">RPC error.</exception>
+        Task<RpcUtxosByCovenantIdsPage> GetUtxosByCovenantIdsAsync(
+            IReadOnlyList<uint256> covenantIds,
+            IReadOnlyList<ScriptPubKey>? scriptPublicKeys = null,
+            ulong? fromDaaScore = null,
+            ulong? toDaaScore = null,
+            RpcUtxosByCovenantIdsCursor? cursor = null,
+            ulong? budget = null,
+            CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// <c>getTransactionsByAcceptingBlock</c> (rusty-kaspa v2.3.0, Borsh op 156).
+        /// Returns accepted transactions with populated input UTXOs for the specified accepting block selector.
+        /// </summary>
+        /// <exception cref="System.ArgumentNullException"><paramref name="acceptingBlock"/> or <paramref name="transactionIds"/> is null.</exception>
+        /// <exception cref="System.FormatException">A response field could not be parsed.</exception>
+        /// <exception cref="System.InvalidOperationException">WebSocket is not connected. Call ConnectAsync first.</exception>
+        /// <exception cref="NKaspa.RPC.KaspaRpcException">RPC error.</exception>
+        Task<IReadOnlyList<RpcOptionalTransaction>> GetTransactionsByAcceptingBlockAsync(
+            RpcAcceptingBlock acceptingBlock,
+            IReadOnlyList<uint256> transactionIds,
+            CancellationToken cancellationToken = default);
+
         /// <summary>getBalanceByAddress.</summary>
         /// <exception cref="System.ArgumentNullException"><paramref name="address"/> is null.</exception>
         /// <exception cref="System.ArgumentException">wRPC request is missing a numeric id.</exception>

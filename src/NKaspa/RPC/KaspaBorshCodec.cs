@@ -33,6 +33,9 @@ namespace NKaspa.RPC
         internal const byte OpGetBalanceByAddress = 136;
         internal const byte OpGetBalancesByAddresses = 137;
         internal const byte OpGetFeeEstimate = 147;
+        internal const byte OpGetUtxosByAddressesV2 = 154;
+        internal const byte OpGetUtxosByCovenantIds = 155;
+        internal const byte OpGetTransactionsByAcceptingBlock = 156;
 
         internal const byte KindSuccess = 0;
         internal const byte KindError = 1;
@@ -307,6 +310,394 @@ namespace NKaspa.RPC
             var entries = new List<RpcUtxo>();
             ReadSerializerList(reader, item => entries.Add(ReadUtxoEntryRow(item)));
             return entries;
+        }
+
+        internal static byte[] UtxosByAddressesV2Payload(
+            IReadOnlyList<string> addresses,
+            ulong? fromDaaScore,
+            ulong? toDaaScore,
+            RpcUtxosByAddressesCursor? cursor,
+            ulong? limit)
+        {
+            // rusty-kaspa v2.3.0 rpc/core/src/model/message.rs GetUtxosByAddressesV2Request Serializer:
+            // store!(u16, &1), store!(Vec<RpcAddress>), store!(Option<u64>), store!(Option<u64>),
+            // store!(Option<RpcGetUtxosByAddressesCursor>) [BorshSerialize, no version byte],
+            // store!(Option<usize>) [borsh 1.5.1 encodes usize as u64].
+            var body = new BorshWriter();
+            body.U16(1);
+            WriteAddressList(body, addresses);
+            WriteOptionU64(body, fromDaaScore);
+            WriteOptionU64(body, toDaaScore);
+            if (cursor == null)
+            {
+                body.U8(0);
+            }
+            else
+            {
+                body.U8(1);
+                if (cursor.StartAddress == null)
+                {
+                    body.U8(0);
+                }
+                else
+                {
+                    body.U8(1);
+                    WriteAddress(body, cursor.StartAddress);
+                }
+
+                body.U64(cursor.StartDaaScore);
+                if (cursor.StartOutpoint == null)
+                {
+                    body.U8(0);
+                }
+                else
+                {
+                    body.U8(1);
+                    body.Raw(cursor.StartOutpoint.TransactionId.ToBytes());
+                    body.U32(cursor.StartOutpoint.Index);
+                }
+            }
+
+            WriteOptionU64(body, limit);
+            return Wrap(body.ToArray());
+        }
+
+        internal static RpcUtxosByAddressesV2Page ReadUtxosByAddressesV2(byte[] body)
+        {
+            // GetUtxosByAddressesV2Response Deserializer:
+            // load!(u16), deserialize!(Vec<RpcUtxosByAddressesEntry>), deserialize!(Option<RpcGetUtxosByAddressesCursor>).
+            var reader = Begin(body);
+            var entries = new List<RpcUtxo>();
+            ReadSerializerList(reader, item => entries.Add(ReadUtxoEntryRow(item)));
+
+            RpcUtxosByAddressesCursor? nextCursor = null;
+            if (ReadSerializerOption(reader, out var cur))
+            {
+                ExpectVersion(cur.U8(), "utxos by addresses cursor");
+                var startAddress = ReadOptionAddress(cur);
+                var startDaaScore = cur.U64();
+                OutPoint? startOutpoint = null;
+                if (ReadSerializerOption(cur, out var op))
+                {
+                    ExpectVersion(op.U8(), "outpoint");
+                    startOutpoint = new OutPoint(op.Hash(), op.U32());
+                }
+
+                nextCursor = new RpcUtxosByAddressesCursor(startAddress, startDaaScore, startOutpoint);
+            }
+
+            return new RpcUtxosByAddressesV2Page(entries, nextCursor);
+        }
+
+        internal static byte[] UtxosByCovenantIdsPayload(
+            IReadOnlyList<uint256> covenantIds,
+            IReadOnlyList<ScriptPubKey>? scriptPublicKeys,
+            ulong? fromDaaScore,
+            ulong? toDaaScore,
+            RpcUtxosByCovenantIdsCursor? cursor,
+            ulong? budget)
+        {
+            // rusty-kaspa v2.3.0 rpc/core/src/model/message.rs GetUtxosByCovenantIdsRequest Serializer:
+            // store!(u16, &1), store!(Vec<RpcHash>), store!(Vec<RpcScriptPublicKey>),
+            // store!(Option<u64>), store!(Option<u64>),
+            // store!(Option<RpcGetUtxosByCovenantIdsCursor>) [BorshSerialize, no version byte],
+            // store!(Option<usize>) [borsh 1.5.1 encodes usize as u64].
+            var body = new BorshWriter();
+            body.U16(1);
+            body.U32(Count(covenantIds.Count));
+            for (var i = 0; i < covenantIds.Count; i++)
+            {
+                var id = covenantIds[i] ?? throw new ArgumentNullException(nameof(covenantIds), "Covenant id list contains a null entry.");
+                body.Raw(id.ToBytes());
+            }
+
+            var spkCount = scriptPublicKeys?.Count ?? 0;
+            body.U32(Count(spkCount));
+            for (var i = 0; i < spkCount; i++)
+            {
+                var spk = scriptPublicKeys![i] ?? throw new ArgumentNullException(nameof(scriptPublicKeys), "Script public key list contains a null entry.");
+                WriteScript(body, spk);
+            }
+
+            WriteOptionU64(body, fromDaaScore);
+            WriteOptionU64(body, toDaaScore);
+            if (cursor == null)
+            {
+                body.U8(0);
+            }
+            else
+            {
+                body.U8(1);
+                body.Raw(cursor.StartCovenantId.ToBytes());
+                body.U64(cursor.StartDaaScore);
+                WriteScript(body, cursor.StartScriptPublicKey);
+                body.Raw(cursor.StartOutpoint.TransactionId.ToBytes());
+                body.U32(cursor.StartOutpoint.Index);
+            }
+
+            WriteOptionU64(body, budget);
+            return Wrap(body.ToArray());
+        }
+
+        internal static RpcUtxosByCovenantIdsPage ReadUtxosByCovenantIds(byte[] body)
+        {
+            // GetUtxosByCovenantIdsResponse Deserializer:
+            // load!(u16), deserialize!(Vec<RpcUtxosByCovenantIdsEntry>), deserialize!(Option<RpcGetUtxosByCovenantIdsCursor>).
+            var reader = Begin(body);
+            var entries = new List<RpcUtxo>();
+            ReadSerializerList(reader, item => entries.Add(ReadUtxoEntryRow(item)));
+
+            RpcUtxosByCovenantIdsCursor? nextCursor = null;
+            if (ReadSerializerOption(reader, out var cur))
+            {
+                ExpectVersion(cur.U8(), "utxos by covenant ids cursor");
+                var startCovenantId = cur.Hash();
+                var startDaaScore = cur.U64();
+                var startScript = ReadScript(cur);
+                OutPoint? startOutpoint = null;
+                ReadPayload(cur, op =>
+                {
+                    ExpectVersion(op.U8(), "outpoint");
+                    startOutpoint = new OutPoint(op.Hash(), op.U32());
+                });
+                if (startOutpoint == null)
+                {
+                    throw new FormatException("Covenant cursor is missing an outpoint.");
+                }
+
+                nextCursor = new RpcUtxosByCovenantIdsCursor(startCovenantId, startDaaScore, startScript, startOutpoint);
+            }
+
+            return new RpcUtxosByCovenantIdsPage(entries, nextCursor);
+        }
+
+        internal static byte[] TransactionsByAcceptingBlockPayload(
+            RpcAcceptingBlock acceptingBlock,
+            IReadOnlyList<uint256> transactionIds)
+        {
+            // rusty-kaspa v2.3.0 rpc/core/src/model/message.rs GetTransactionsByAcceptingBlockRequest Serializer:
+            // store!(u16, &1), serialize!(RpcAcceptingBlock), store!(Vec<RpcTransactionId>).
+            var body = new BorshWriter();
+            body.U16(1);
+            body.Payload(ab =>
+            {
+                ab.U8(1);
+                if (acceptingBlock.Hash != null)
+                {
+                    ab.U8(0);
+                    ab.Raw(acceptingBlock.Hash.ToBytes());
+                }
+                else if (acceptingBlock.DaaScore.HasValue)
+                {
+                    ab.U8(1);
+                    ab.U64(acceptingBlock.DaaScore.Value);
+                }
+                else
+                {
+                    throw new FormatException("Accepting block selector has neither hash nor DAA score.");
+                }
+            });
+
+            body.U32(Count(transactionIds.Count));
+            for (var i = 0; i < transactionIds.Count; i++)
+            {
+                var txId = transactionIds[i] ?? throw new ArgumentNullException(nameof(transactionIds), "Transaction id list contains a null entry.");
+                body.Raw(txId.ToBytes());
+            }
+
+            return Wrap(body.ToArray());
+        }
+
+        internal static IReadOnlyList<RpcOptionalTransaction> ReadTransactionsByAcceptingBlock(byte[] body)
+        {
+            // GetTransactionsByAcceptingBlockResponse Deserializer:
+            // load!(u16), deserialize!(Vec<RpcOptionalTransaction>).
+            var reader = Begin(body);
+            var transactions = new List<RpcOptionalTransaction>();
+            ReadSerializerList(reader, item => transactions.Add(ReadOptionalTransaction(item)));
+            return transactions;
+        }
+
+        private static RpcOptionalTransaction ReadOptionalTransaction(BorshReader reader)
+        {
+            ExpectVersion(reader.U16(), "optional transaction");
+            var version = ReadOptionU16(reader);
+            var inputs = new List<RpcOptionalTransactionInput>();
+            ReadSerializerList(reader, item => inputs.Add(ReadOptionalTransactionInput(item)));
+            var outputs = new List<RpcOptionalTransactionOutput>();
+            ReadSerializerList(reader, item => outputs.Add(ReadOptionalTransactionOutput(item)));
+            var lockTime = ReadOptionU64(reader);
+            var subnetworkId = ReadOptionSubnetworkId(reader);
+            var gas = ReadOptionU64(reader);
+            var payload = ReadOptionBytes(reader);
+            var storageMass = ReadOptionU64(reader);
+            RpcOptionalTransactionVerboseData? verboseData = null;
+            if (ReadSerializerOption(reader, out var verbose))
+            {
+                ExpectVersion(verbose.U8(), "optional transaction verbose data");
+                var txId = ReadOptionHash(verbose);
+                var hash = ReadOptionHash(verbose);
+                var computeMass = ReadOptionU64(verbose);
+                var blockHash = ReadOptionHash(verbose);
+                var blockTime = ReadOptionU64(verbose);
+                verboseData = new RpcOptionalTransactionVerboseData(txId, hash, computeMass, blockHash, blockTime);
+            }
+
+            return new RpcOptionalTransaction(version, inputs, outputs, lockTime, subnetworkId, gas, payload, storageMass, verboseData);
+        }
+
+        private static RpcOptionalTransactionInput ReadOptionalTransactionInput(BorshReader reader)
+        {
+            var version = reader.U8();
+            if (version < 1 || version > 2)
+            {
+                throw new FormatException("Unsupported Borsh optional transaction input version " + version.ToString(CultureInfo.InvariantCulture) + ".");
+            }
+
+            RpcOptionalTransactionOutpoint? previousOutpoint = null;
+            if (ReadSerializerOption(reader, out var op))
+            {
+                ExpectVersion(op.U8(), "optional outpoint");
+                previousOutpoint = new RpcOptionalTransactionOutpoint(ReadOptionHash(op), ReadOptionU32(op));
+            }
+
+            var signatureScript = ReadOptionBytes(reader);
+            var sequence = ReadOptionU64(reader);
+            var sigOpCount = ReadOptionU8(reader);
+            RpcOptionalTransactionInputVerboseData? verboseData = null;
+            if (ReadSerializerOption(reader, out var verbose))
+            {
+                ExpectVersion(verbose.U8(), "optional input verbose data");
+                RpcOptionalUtxoEntry? utxoEntry = null;
+                if (ReadSerializerOption(verbose, out var utxo))
+                {
+                    utxoEntry = ReadOptionalUtxoEntry(utxo);
+                }
+
+                verboseData = new RpcOptionalTransactionInputVerboseData(utxoEntry);
+            }
+
+            var computeBudget = version > 1 ? ReadOptionU16(reader) : null;
+            return new RpcOptionalTransactionInput(previousOutpoint, signatureScript, sequence, sigOpCount, computeBudget, verboseData);
+        }
+
+        private static RpcOptionalUtxoEntry ReadOptionalUtxoEntry(BorshReader reader)
+        {
+            var version = reader.U8();
+            if (version < 1 || version > 2)
+            {
+                throw new FormatException("Unsupported Borsh optional utxo entry version " + version.ToString(CultureInfo.InvariantCulture) + ".");
+            }
+
+            var amount = ReadOptionU64(reader);
+            var script = ReadOptionScript(reader);
+            var blockDaaScore = ReadOptionU64(reader);
+            var isCoinbase = ReadOptionBool(reader);
+            RpcOptionalUtxoEntryVerboseData? verboseData = null;
+            if (ReadSerializerOption(reader, out var verbose))
+            {
+                ExpectVersion(verbose.U8(), "optional utxo verbose data");
+                var scriptType = ReadOptionScriptClass(verbose);
+                var scriptAddress = ReadOptionAddress(verbose);
+                verboseData = new RpcOptionalUtxoEntryVerboseData(scriptType, scriptAddress);
+            }
+
+            var covenantId = version > 1 ? ReadOptionHash(reader) : null;
+            return new RpcOptionalUtxoEntry(amount, script, blockDaaScore, isCoinbase, verboseData, covenantId);
+        }
+
+        private static RpcOptionalTransactionOutput ReadOptionalTransactionOutput(BorshReader reader)
+        {
+            var version = reader.U8();
+            if (version < 1 || version > 2)
+            {
+                throw new FormatException("Unsupported Borsh optional transaction output version " + version.ToString(CultureInfo.InvariantCulture) + ".");
+            }
+
+            var value = ReadOptionU64(reader);
+            var script = ReadOptionScript(reader);
+            RpcOptionalTransactionOutputVerboseData? verboseData = null;
+            if (ReadSerializerOption(reader, out var verbose))
+            {
+                ExpectVersion(verbose.U8(), "optional output verbose data");
+                var scriptType = ReadOptionScriptClass(verbose);
+                var scriptAddress = ReadOptionAddress(verbose);
+                verboseData = new RpcOptionalTransactionOutputVerboseData(scriptType, scriptAddress);
+            }
+
+            CovenantBinding? covenant = null;
+            if (version > 1 && ReadSerializerOption(reader, out var nullableCovenant))
+            {
+                ExpectVersion(nullableCovenant.U8(), "nullable covenant binding");
+                if (ReadSerializerOption(nullableCovenant, out var binding))
+                {
+                    ExpectVersion(binding.U8(), "covenant binding");
+                    covenant = new CovenantBinding(binding.U16(), binding.Hash());
+                }
+            }
+
+            return new RpcOptionalTransactionOutput(value, script, verboseData, covenant);
+        }
+
+        private static void WriteOptionU64(BorshWriter writer, ulong? value)
+        {
+            if (value.HasValue)
+            {
+                writer.U8(1);
+                writer.U64(value.Value);
+            }
+            else
+            {
+                writer.U8(0);
+            }
+        }
+
+        private static bool ReadOptionTag(BorshReader reader)
+        {
+            var tag = reader.U8();
+            if (tag == 0)
+            {
+                return false;
+            }
+
+            if (tag != 1)
+            {
+                throw new FormatException("Invalid Borsh option tag.");
+            }
+
+            return true;
+        }
+
+        private static ushort? ReadOptionU16(BorshReader reader) => ReadOptionTag(reader) ? reader.U16() : (ushort?)null;
+
+        private static uint? ReadOptionU32(BorshReader reader) => ReadOptionTag(reader) ? reader.U32() : (uint?)null;
+
+        private static bool? ReadOptionBool(BorshReader reader) => ReadOptionTag(reader) ? reader.Bool() : (bool?)null;
+
+        private static uint256? ReadOptionHash(BorshReader reader) => ReadOptionTag(reader) ? reader.Hash() : null;
+
+        private static byte[]? ReadOptionBytes(BorshReader reader) => ReadOptionTag(reader) ? reader.VecBytes() : null;
+
+        private static ScriptPubKey? ReadOptionScript(BorshReader reader) => ReadOptionTag(reader) ? ReadScript(reader) : null;
+
+        private static SubnetworkId? ReadOptionSubnetworkId(BorshReader reader) => ReadOptionTag(reader) ? new SubnetworkId(reader.Bytes(20)) : null;
+
+        private static string? ReadOptionAddress(BorshReader reader) => ReadOptionTag(reader) ? ReadAddress(reader) : null;
+
+        private static RpcScriptClass? ReadOptionScriptClass(BorshReader reader)
+        {
+            if (!ReadOptionTag(reader))
+            {
+                return null;
+            }
+
+            var value = reader.U8();
+            if (value > (byte)RpcScriptClass.ScriptHash)
+            {
+                throw new FormatException("Unknown Borsh script class " + value.ToString(CultureInfo.InvariantCulture) + ".");
+            }
+
+            return (RpcScriptClass)value;
         }
 
         internal static uint256 ReadTransactionId(byte[] body)

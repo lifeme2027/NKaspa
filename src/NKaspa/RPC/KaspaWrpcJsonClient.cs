@@ -1,4 +1,5 @@
 using System.Text;
+using NKaspa.DataEncoders;
 using System.Text.Json;
 
 namespace NKaspa.RPC
@@ -172,6 +173,541 @@ namespace NKaspa.RPC
             }
 
             return entries;
+        }
+
+        /// <inheritdoc />
+        public async Task<RpcUtxosByAddressesV2Page> GetUtxosByAddressesV2Async(
+            IReadOnlyList<string> addresses,
+            ulong? fromDaaScore = null,
+            ulong? toDaaScore = null,
+            RpcUtxosByAddressesCursor? cursor = null,
+            ulong? limit = null,
+            CancellationToken cancellationToken = default)
+        {
+            if (addresses == null)
+            {
+                throw new ArgumentNullException(nameof(addresses));
+            }
+
+            var body = await InvokeAsync(
+                "getUtxosByAddressesV2",
+                writer =>
+                {
+                    writer.WritePropertyName("addresses");
+                    writer.WriteStartArray();
+                    for (var i = 0; i < addresses.Count; i++)
+                    {
+                        var addr = addresses[i] ?? throw new ArgumentNullException(nameof(addresses), "Address list contains a null entry.");
+                        writer.WriteStringValue(addr);
+                    }
+
+                    writer.WriteEndArray();
+                    WriteOptionalU64(writer, "fromDaaScore", fromDaaScore);
+                    WriteOptionalU64(writer, "toDaaScore", toDaaScore);
+                    writer.WritePropertyName("cursor");
+                    if (cursor == null)
+                    {
+                        writer.WriteNullValue();
+                    }
+                    else
+                    {
+                        writer.WriteStartObject();
+                        if (cursor.StartAddress == null)
+                        {
+                            writer.WriteNull("startAddress");
+                        }
+                        else
+                        {
+                            writer.WriteString("startAddress", cursor.StartAddress);
+                        }
+
+                        writer.WriteNumber("startDaaScore", cursor.StartDaaScore);
+                        writer.WritePropertyName("startOutpoint");
+                        if (cursor.StartOutpoint == null)
+                        {
+                            writer.WriteNullValue();
+                        }
+                        else
+                        {
+                            KaspaRpcJson.WriteOutPoint(writer, cursor.StartOutpoint);
+                        }
+
+                        writer.WriteEndObject();
+                    }
+
+                    WriteOptionalU64(writer, "limit", limit);
+                },
+                cancellationToken).ConfigureAwait(false);
+
+            var entries = new List<RpcUtxo>();
+            if (body.TryGetProperty("entries", out var entriesElement) && entriesElement.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var item in entriesElement.EnumerateArray())
+                {
+                    entries.Add(ReadUtxoEntryRow(item));
+                }
+            }
+
+            RpcUtxosByAddressesCursor? nextCursor = null;
+            if (body.TryGetProperty("nextCursor", out var cursorElement) && cursorElement.ValueKind == JsonValueKind.Object)
+            {
+                var startAddress = ReadOptionalString(cursorElement, "startAddress");
+                var startDaaScore = KaspaRpcJson.ReadU64(Require(cursorElement, "startDaaScore"));
+                OutPoint? startOutpoint = null;
+                if (cursorElement.TryGetProperty("startOutpoint", out var opEl) && opEl.ValueKind != JsonValueKind.Null)
+                {
+                    startOutpoint = KaspaRpcJson.ReadOutPoint(opEl);
+                }
+
+                nextCursor = new RpcUtxosByAddressesCursor(startAddress, startDaaScore, startOutpoint);
+            }
+
+            return new RpcUtxosByAddressesV2Page(entries, nextCursor);
+        }
+
+        /// <inheritdoc />
+        public async Task<RpcUtxosByCovenantIdsPage> GetUtxosByCovenantIdsAsync(
+            IReadOnlyList<uint256> covenantIds,
+            IReadOnlyList<ScriptPubKey>? scriptPublicKeys = null,
+            ulong? fromDaaScore = null,
+            ulong? toDaaScore = null,
+            RpcUtxosByCovenantIdsCursor? cursor = null,
+            ulong? budget = null,
+            CancellationToken cancellationToken = default)
+        {
+            if (covenantIds == null)
+            {
+                throw new ArgumentNullException(nameof(covenantIds));
+            }
+
+            var body = await InvokeAsync(
+                "getUtxosByCovenantIds",
+                writer =>
+                {
+                    writer.WritePropertyName("covenantIds");
+                    writer.WriteStartArray();
+                    for (var i = 0; i < covenantIds.Count; i++)
+                    {
+                        var id = covenantIds[i] ?? throw new ArgumentNullException(nameof(covenantIds), "Covenant id list contains a null entry.");
+                        writer.WriteStringValue(id.ToString());
+                    }
+
+                    writer.WriteEndArray();
+                    writer.WritePropertyName("scriptPublicKeys");
+                    writer.WriteStartArray();
+                    if (scriptPublicKeys != null)
+                    {
+                        for (var i = 0; i < scriptPublicKeys.Count; i++)
+                        {
+                            var spk = scriptPublicKeys[i] ?? throw new ArgumentNullException(nameof(scriptPublicKeys), "Script public key list contains a null entry.");
+                            writer.WriteStringValue(FormatScriptPublicKeyHex(spk));
+                        }
+                    }
+
+                    writer.WriteEndArray();
+                    WriteOptionalU64(writer, "fromDaaScore", fromDaaScore);
+                    WriteOptionalU64(writer, "toDaaScore", toDaaScore);
+                    writer.WritePropertyName("cursor");
+                    if (cursor == null)
+                    {
+                        writer.WriteNullValue();
+                    }
+                    else
+                    {
+                        writer.WriteStartObject();
+                        writer.WriteString("startCovenantId", cursor.StartCovenantId.ToString());
+                        writer.WriteNumber("startDaaScore", cursor.StartDaaScore);
+                        writer.WriteString("startScriptPublicKey", FormatScriptPublicKeyHex(cursor.StartScriptPublicKey));
+                        writer.WritePropertyName("startOutpoint");
+                        KaspaRpcJson.WriteOutPoint(writer, cursor.StartOutpoint);
+                        writer.WriteEndObject();
+                    }
+
+                    WriteOptionalU64(writer, "budget", budget);
+                },
+                cancellationToken).ConfigureAwait(false);
+
+            var entries = new List<RpcUtxo>();
+            if (body.TryGetProperty("entries", out var entriesElement) && entriesElement.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var item in entriesElement.EnumerateArray())
+                {
+                    entries.Add(ReadUtxoEntryRow(item));
+                }
+            }
+
+            RpcUtxosByCovenantIdsCursor? nextCursor = null;
+            if (body.TryGetProperty("nextCursor", out var cursorElement) && cursorElement.ValueKind == JsonValueKind.Object)
+            {
+                var startCovenantId = ReadRequiredHash(cursorElement, "startCovenantId");
+                var startDaaScore = KaspaRpcJson.ReadU64(Require(cursorElement, "startDaaScore"));
+                var startScript = KaspaRpcJson.ReadScript(Require(cursorElement, "startScriptPublicKey"));
+                var startOutpoint = KaspaRpcJson.ReadOutPoint(Require(cursorElement, "startOutpoint"));
+                nextCursor = new RpcUtxosByCovenantIdsCursor(startCovenantId, startDaaScore, startScript, startOutpoint);
+            }
+
+            return new RpcUtxosByCovenantIdsPage(entries, nextCursor);
+        }
+
+        /// <inheritdoc />
+        public async Task<IReadOnlyList<RpcOptionalTransaction>> GetTransactionsByAcceptingBlockAsync(
+            RpcAcceptingBlock acceptingBlock,
+            IReadOnlyList<uint256> transactionIds,
+            CancellationToken cancellationToken = default)
+        {
+            if (acceptingBlock == null)
+            {
+                throw new ArgumentNullException(nameof(acceptingBlock));
+            }
+
+            if (transactionIds == null)
+            {
+                throw new ArgumentNullException(nameof(transactionIds));
+            }
+
+            var body = await InvokeAsync(
+                "getTransactionsByAcceptingBlock",
+                writer =>
+                {
+                    writer.WritePropertyName("acceptingBlock");
+                    writer.WriteStartObject();
+                    if (acceptingBlock.Hash != null)
+                    {
+                        writer.WriteString("hash", acceptingBlock.Hash.ToString());
+                    }
+                    else if (acceptingBlock.DaaScore.HasValue)
+                    {
+                        writer.WriteNumber("daaScore", acceptingBlock.DaaScore.Value);
+                    }
+                    else
+                    {
+                        throw new FormatException("Accepting block selector has neither hash nor DAA score.");
+                    }
+
+                    writer.WriteEndObject();
+                    writer.WritePropertyName("transactionIds");
+                    writer.WriteStartArray();
+                    for (var i = 0; i < transactionIds.Count; i++)
+                    {
+                        var txId = transactionIds[i] ?? throw new ArgumentNullException(nameof(transactionIds), "Transaction id list contains a null entry.");
+                        writer.WriteStringValue(txId.ToString());
+                    }
+
+                    writer.WriteEndArray();
+                },
+                cancellationToken).ConfigureAwait(false);
+
+            var transactions = new List<RpcOptionalTransaction>();
+            if (body.TryGetProperty("transactions", out var txsElement) && txsElement.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var item in txsElement.EnumerateArray())
+                {
+                    transactions.Add(ReadOptionalTransaction(item));
+                }
+            }
+
+            return transactions;
+        }
+
+        private static RpcUtxo ReadUtxoEntryRow(JsonElement item)
+        {
+            var address = ReadOptionalString(item, "address") ?? string.Empty;
+            var outpoint = KaspaRpcJson.ReadOutPoint(Require(item, "outpoint"));
+            var entry = KaspaRpcJson.ReadUtxoEntry(Require(item, "utxoEntry"));
+            return new RpcUtxo(address, outpoint, entry);
+        }
+
+        private static void WriteOptionalU64(Utf8JsonWriter writer, string name, ulong? value)
+        {
+            if (value.HasValue)
+            {
+                writer.WriteNumber(name, value.Value);
+            }
+            else
+            {
+                writer.WriteNull(name);
+            }
+        }
+
+        private static string FormatScriptPublicKeyHex(ScriptPubKey script)
+        {
+            var versionBytes = new byte[2];
+            versionBytes[0] = (byte)(script.Version >> 8);
+            versionBytes[1] = (byte)(script.Version & 0xff);
+            return Encoders.Hex.EncodeData(versionBytes) + Encoders.Hex.EncodeData(script.Script);
+        }
+
+        private static uint256 ReadRequiredHash(JsonElement element, string name)
+        {
+            if (!element.TryGetProperty(name, out var value) || value.ValueKind != JsonValueKind.String)
+            {
+                throw new FormatException("Missing JSON hex hash " + name + ".");
+            }
+
+            return uint256.Parse(value.GetString() ?? string.Empty);
+        }
+
+        private static RpcOptionalTransaction ReadOptionalTransaction(JsonElement element)
+        {
+            var version = ReadOptionalU16(element, "version");
+            var inputs = new List<RpcOptionalTransactionInput>();
+            if (element.TryGetProperty("inputs", out var inputsEl) && inputsEl.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var item in inputsEl.EnumerateArray())
+                {
+                    inputs.Add(ReadOptionalTransactionInput(item));
+                }
+            }
+
+            var outputs = new List<RpcOptionalTransactionOutput>();
+            if (element.TryGetProperty("outputs", out var outputsEl) && outputsEl.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var item in outputsEl.EnumerateArray())
+                {
+                    outputs.Add(ReadOptionalTransactionOutput(item));
+                }
+            }
+
+            var lockTime = ReadOptionalU64(element, "lockTime");
+            SubnetworkId? subnetworkId = null;
+            if (element.TryGetProperty("subnetworkId", out var subEl) && subEl.ValueKind != JsonValueKind.Null)
+            {
+                if (subEl.ValueKind != JsonValueKind.String)
+                {
+                    throw new FormatException("Expected a hex string for subnetworkId.");
+                }
+
+                subnetworkId = new SubnetworkId(Encoders.Hex.DecodeData(subEl.GetString() ?? string.Empty));
+            }
+
+            var gas = ReadOptionalU64(element, "gas");
+            var payload = ReadOptionalHexBytes(element, "payload");
+            var storageMass = ReadOptionalU64(element, "storageMass") ?? ReadOptionalU64(element, "mass");
+
+            RpcOptionalTransactionVerboseData? verboseData = null;
+            if (element.TryGetProperty("verboseData", out var vEl) && vEl.ValueKind == JsonValueKind.Object)
+            {
+                verboseData = new RpcOptionalTransactionVerboseData(
+                    ReadOptionalHash(vEl, "transactionId"),
+                    ReadOptionalHash(vEl, "hash"),
+                    ReadOptionalU64(vEl, "computeMass"),
+                    ReadOptionalHash(vEl, "blockHash"),
+                    ReadOptionalU64(vEl, "blockTime"));
+            }
+
+            return new RpcOptionalTransaction(version, inputs, outputs, lockTime, subnetworkId, gas, payload, storageMass, verboseData);
+        }
+
+        private static RpcOptionalTransactionInput ReadOptionalTransactionInput(JsonElement element)
+        {
+            RpcOptionalTransactionOutpoint? previousOutpoint = null;
+            if (element.TryGetProperty("previousOutpoint", out var opEl) && opEl.ValueKind == JsonValueKind.Object)
+            {
+                previousOutpoint = new RpcOptionalTransactionOutpoint(
+                    ReadOptionalHash(opEl, "transactionId"),
+                    ReadOptionalU32(opEl, "index"));
+            }
+
+            var signatureScript = ReadOptionalHexBytes(element, "signatureScript");
+            var sequence = ReadOptionalU64(element, "sequence");
+            var sigOpCount = ReadOptionalU8(element, "sigOpCount");
+            var computeBudget = ReadOptionalU16(element, "computeBudget");
+
+            RpcOptionalTransactionInputVerboseData? verboseData = null;
+            if (element.TryGetProperty("verboseData", out var vEl) && vEl.ValueKind == JsonValueKind.Object)
+            {
+                RpcOptionalUtxoEntry? utxoEntry = null;
+                if (vEl.TryGetProperty("utxoEntry", out var uEl) && uEl.ValueKind == JsonValueKind.Object)
+                {
+                    utxoEntry = ReadOptionalUtxoEntry(uEl);
+                }
+
+                verboseData = new RpcOptionalTransactionInputVerboseData(utxoEntry);
+            }
+
+            return new RpcOptionalTransactionInput(previousOutpoint, signatureScript, sequence, sigOpCount, computeBudget, verboseData);
+        }
+
+        private static RpcOptionalUtxoEntry ReadOptionalUtxoEntry(JsonElement element)
+        {
+            var amount = ReadOptionalU64(element, "amount");
+            ScriptPubKey? script = null;
+            if (element.TryGetProperty("scriptPublicKey", out var spkEl) && spkEl.ValueKind != JsonValueKind.Null)
+            {
+                script = KaspaRpcJson.ReadScript(spkEl);
+            }
+
+            var blockDaaScore = ReadOptionalU64(element, "blockDaaScore");
+            var isCoinbase = ReadOptionalBool(element, "isCoinbase");
+
+            RpcOptionalUtxoEntryVerboseData? verboseData = null;
+            if (element.TryGetProperty("verboseData", out var vEl) && vEl.ValueKind == JsonValueKind.Object)
+            {
+                verboseData = new RpcOptionalUtxoEntryVerboseData(
+                    ReadOptionalScriptClass(vEl, "scriptPublicKeyType"),
+                    ReadOptionalString(vEl, "scriptPublicKeyAddress"));
+            }
+
+            var covenantId = ReadOptionalHash(element, "covenantId");
+            return new RpcOptionalUtxoEntry(amount, script, blockDaaScore, isCoinbase, verboseData, covenantId);
+        }
+
+        private static RpcOptionalTransactionOutput ReadOptionalTransactionOutput(JsonElement element)
+        {
+            var value = ReadOptionalU64(element, "value");
+            ScriptPubKey? script = null;
+            if (element.TryGetProperty("scriptPublicKey", out var spkEl) && spkEl.ValueKind != JsonValueKind.Null)
+            {
+                script = KaspaRpcJson.ReadScript(spkEl);
+            }
+
+            RpcOptionalTransactionOutputVerboseData? verboseData = null;
+            if (element.TryGetProperty("verboseData", out var vEl) && vEl.ValueKind == JsonValueKind.Object)
+            {
+                verboseData = new RpcOptionalTransactionOutputVerboseData(
+                    ReadOptionalScriptClass(vEl, "scriptPublicKeyType"),
+                    ReadOptionalString(vEl, "scriptPublicKeyAddress"));
+            }
+
+            CovenantBinding? covenant = null;
+            if (element.TryGetProperty("covenant", out var covEl) && covEl.ValueKind == JsonValueKind.Object)
+            {
+                covenant = KaspaRpcJson.ReadCovenant(covEl);
+            }
+
+            return new RpcOptionalTransactionOutput(value, script, verboseData, covenant);
+        }
+
+        private static byte? ReadOptionalU8(JsonElement element, string name)
+        {
+            var value = ReadOptionalU64(element, name);
+            if (!value.HasValue)
+            {
+                return null;
+            }
+
+            if (value.Value > byte.MaxValue)
+            {
+                throw new FormatException(name + " does not fit in a byte.");
+            }
+
+            return (byte)value.Value;
+        }
+
+        private static ushort? ReadOptionalU16(JsonElement element, string name)
+        {
+            var value = ReadOptionalU64(element, name);
+            if (!value.HasValue)
+            {
+                return null;
+            }
+
+            if (value.Value > ushort.MaxValue)
+            {
+                throw new FormatException(name + " does not fit in an unsigned 16-bit integer.");
+            }
+
+            return (ushort)value.Value;
+        }
+
+        private static uint? ReadOptionalU32(JsonElement element, string name)
+        {
+            var value = ReadOptionalU64(element, name);
+            if (!value.HasValue)
+            {
+                return null;
+            }
+
+            if (value.Value > uint.MaxValue)
+            {
+                throw new FormatException(name + " does not fit in an unsigned 32-bit integer.");
+            }
+
+            return (uint)value.Value;
+        }
+
+        private static ulong? ReadOptionalU64(JsonElement element, string name)
+        {
+            if (!element.TryGetProperty(name, out var value) || value.ValueKind == JsonValueKind.Null)
+            {
+                return null;
+            }
+
+            return KaspaRpcJson.ReadU64(value);
+        }
+
+        private static bool? ReadOptionalBool(JsonElement element, string name)
+        {
+            if (!element.TryGetProperty(name, out var value) || value.ValueKind == JsonValueKind.Null)
+            {
+                return null;
+            }
+
+            if (value.ValueKind == JsonValueKind.True)
+            {
+                return true;
+            }
+
+            if (value.ValueKind == JsonValueKind.False)
+            {
+                return false;
+            }
+
+            throw new FormatException("Expected a boolean for " + name + ".");
+        }
+
+        private static string? ReadOptionalString(JsonElement element, string name)
+        {
+            if (!element.TryGetProperty(name, out var value) || value.ValueKind == JsonValueKind.Null)
+            {
+                return null;
+            }
+
+            if (value.ValueKind != JsonValueKind.String)
+            {
+                throw new FormatException("Expected a string for " + name + ".");
+            }
+
+            return value.GetString();
+        }
+
+        private static byte[]? ReadOptionalHexBytes(JsonElement element, string name)
+        {
+            if (!element.TryGetProperty(name, out var value) || value.ValueKind == JsonValueKind.Null)
+            {
+                return null;
+            }
+
+            if (value.ValueKind != JsonValueKind.String)
+            {
+                throw new FormatException("Expected a hex string for " + name + ".");
+            }
+
+            var text = value.GetString() ?? string.Empty;
+            return text.Length == 0 ? Array.Empty<byte>() : Encoders.Hex.DecodeData(text);
+        }
+
+        private static RpcScriptClass? ReadOptionalScriptClass(JsonElement element, string name)
+        {
+            var text = ReadOptionalString(element, name);
+            if (text == null)
+            {
+                return null;
+            }
+
+            switch (text.ToLowerInvariant())
+            {
+                case "nonstandard":
+                    return RpcScriptClass.NonStandard;
+                case "pubkey":
+                    return RpcScriptClass.PubKey;
+                case "pubkeyecdsa":
+                    return RpcScriptClass.PubKeyEcdsa;
+                case "scripthash":
+                    return RpcScriptClass.ScriptHash;
+                default:
+                    throw new FormatException("Unknown script class " + text + ".");
+            }
         }
 
         /// <inheritdoc />

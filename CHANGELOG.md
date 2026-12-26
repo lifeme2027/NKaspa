@@ -19,6 +19,10 @@ Script-hash payments for a caller-supplied redeem script. The consensus rules ar
 - `Mnemonic(ReadOnlySpan<char>)`, `DeriveSeed(ReadOnlySpan<char>)`, `DeriveExtKey(ReadOnlySpan<char>)`, and `KeyPath(ReadOnlySpan<char>)` accept a caller-owned buffer. The method clears its own copy. The caller's buffer is left for the caller to clear. Wordlist strings still cannot be wiped.
 - A 0.12 KAS (12,000,000 sompi) payment to a script-hash address builds under the post-Toccata mass policy and verifies. A 0.01 KAS payment is rejected with `MassExceeded` and produces no transaction.
 - `GetUtxosByAddressesAsync` is unchanged. A script address and an ordinary address use that one method, and each returned `scriptPublicKey` is the UTXO entry's own locking script.
+- `IKaspaRpcClient`, `KaspaRpcConnection`, `KaspaWrpcJsonClient`, and `KaspaWrpcBorshClient` add the three `rusty-kaspa v2.3.0` wRPC methods:
+  - `GetUtxosByAddressesV2Async` (`getUtxosByAddressesV2`, Borsh op 154): paginated address UTXO queries with optional inclusive DAA-score range (`fromDaaScore` / `toDaaScore`), continuation `RpcUtxosByAddressesCursor`, and page `limit`.
+  - `GetUtxosByCovenantIdsAsync` (`getUtxosByCovenantIds`, Borsh op 155): paginated covenant-id UTXO queries with optional `scriptPublicKeys` filter, inclusive DAA-score range, continuation `RpcUtxosByCovenantIdsCursor`, and DB-operation `budget`.
+  - `GetTransactionsByAcceptingBlockAsync` (`getTransactionsByAcceptingBlock`, Borsh op 156): queries accepted transactions with populated input UTXOs by `RpcAcceptingBlock.FromHash(hash)` or `RpcAcceptingBlock.FromDaaScore(score)`, returning `RpcOptionalTransaction` records (including Borsh v2 `computeBudget`, `covenantId`, and output `CovenantBinding`).
 
 ## 0.1.12-alpha
 

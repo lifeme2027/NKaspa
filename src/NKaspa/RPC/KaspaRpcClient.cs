@@ -358,6 +358,40 @@ namespace NKaspa.RPC
         }
 
         /// <inheritdoc />
+        public Task<RpcUtxosByAddressesV2Page> GetUtxosByAddressesV2Async(
+            IReadOnlyList<string> addresses,
+            ulong? fromDaaScore = null,
+            ulong? toDaaScore = null,
+            RpcUtxosByAddressesCursor? cursor = null,
+            ulong? limit = null,
+            CancellationToken cancellationToken = default)
+        {
+            return _client.GetUtxosByAddressesV2Async(addresses, fromDaaScore, toDaaScore, cursor, limit, cancellationToken);
+        }
+
+        /// <inheritdoc />
+        public Task<RpcUtxosByCovenantIdsPage> GetUtxosByCovenantIdsAsync(
+            IReadOnlyList<uint256> covenantIds,
+            IReadOnlyList<ScriptPubKey>? scriptPublicKeys = null,
+            ulong? fromDaaScore = null,
+            ulong? toDaaScore = null,
+            RpcUtxosByCovenantIdsCursor? cursor = null,
+            ulong? budget = null,
+            CancellationToken cancellationToken = default)
+        {
+            return _client.GetUtxosByCovenantIdsAsync(covenantIds, scriptPublicKeys, fromDaaScore, toDaaScore, cursor, budget, cancellationToken);
+        }
+
+        /// <inheritdoc />
+        public Task<IReadOnlyList<RpcOptionalTransaction>> GetTransactionsByAcceptingBlockAsync(
+            RpcAcceptingBlock acceptingBlock,
+            IReadOnlyList<uint256> transactionIds,
+            CancellationToken cancellationToken = default)
+        {
+            return _client.GetTransactionsByAcceptingBlockAsync(acceptingBlock, transactionIds, cancellationToken);
+        }
+
+        /// <inheritdoc />
         public Task<Money> GetBalanceByAddressAsync(string address, CancellationToken cancellationToken = default)
         {
             return _client.GetBalanceByAddressAsync(address, cancellationToken);
